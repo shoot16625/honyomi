@@ -9,6 +9,11 @@ def test_gutter_is_found_between_the_text_blocks():
     assert abs(find_gutter(spread_image(gutter=2150)) - 2150) < 60
 
 
+def test_short_columns_beside_the_gutter_are_not_cut():
+    image = spread_image(gutter=2150, short_columns=5)
+    assert abs(find_gutter(image) - 2150) < 100
+
+
 def test_gutter_is_none_without_a_clear_gap():
     assert find_gutter(uniform_text_image()) is None
 
@@ -18,12 +23,12 @@ def test_frames_writes_right_page_before_left(tmp_path):
     assert main(["frames", str(video)]) == 0
     ws = Workspace(video)
     assert [page.name for page in sorted(ws.pages.iterdir())] == [
-        "001_1R.png",
-        "001_2L.png",
-        "002_1R.png",
-        "002_2L.png",
-        "003_1R.png",
-        "003_2L.png",
+        "001_1R.jpg",
+        "001_2L.jpg",
+        "002_1R.jpg",
+        "002_2L.jpg",
+        "003_1R.jpg",
+        "003_2L.jpg",
     ]
     assert (ws.work / "contact_sheet_01.jpg").exists()
 
@@ -32,11 +37,27 @@ def test_frames_replaces_pages_from_an_earlier_run(tmp_path):
     video = make_video(tmp_path / "book.mp4", spreads=1)
     ws = Workspace(video)
     ws.pages.mkdir(parents=True)
-    (ws.pages / "009_1R.png").write_bytes(b"stale")
+    (ws.pages / "009_1R.jpg").write_bytes(b"stale")
     assert main(["frames", str(video)]) == 0
-    assert not (ws.pages / "009_1R.png").exists()
+    assert not (ws.pages / "009_1R.jpg").exists()
 
 
 def test_missing_video_is_an_error(tmp_path, capsys):
     assert main(["frames", str(tmp_path / "none.mov")]) == 1
     assert "none.mov" in capsys.readouterr().err
+
+
+def test_a_missed_spread_can_be_added_by_time(tmp_path, capsys):
+    video = make_video(tmp_path / "book.mp4", spreads=2)
+    assert main(["frames", str(video), "--at", "0.3"]) == 0
+    assert "3 spreads" in capsys.readouterr().out
+    assert (Workspace(video).pages / "003_1R.jpg").exists()
+
+
+def test_frames_discards_the_old_transcript(tmp_path):
+    video = make_video(tmp_path / "book.mp4", spreads=1)
+    ws = Workspace(video)
+    ws.work.mkdir(parents=True)
+    ws.transcript.write_text("old")
+    assert main(["frames", str(video)]) == 0
+    assert not ws.transcript.exists()

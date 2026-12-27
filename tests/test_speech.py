@@ -13,13 +13,16 @@ from honyomi.workspace import Workspace
 class FakeTools:
     """Stands in for the external tools: writes the file each one would write."""
 
-    def __init__(self, broken: str = ""):
+    def __init__(self, broken: str = "", silent: str = ""):
         self.broken = broken
+        self.silent = silent
 
     def __call__(self, command: list[str], log: Path) -> None:
         name = log.stem
         if name == self.broken:
             raise HonyomiError(f"{name} failed")
+        if name == self.silent:
+            return
         if name == "synthesis":
             Path(command[command.index("--output-wav") + 1]).write_bytes(b"wav")
         elif name == "encoding":
@@ -81,8 +84,9 @@ def test_a_failure_keeps_the_old_audio_even_with_force(ws, monkeypatch, broken):
     assert ws.summary_audio.read_bytes() == b"old"
 
 
-def test_audio_survives_when_only_the_check_fails(ws, monkeypatch, capsys):
-    monkeypatch.setattr(speech, "run_tool", FakeTools("transcription"))
+@pytest.mark.parametrize("tools", [{"broken": "transcription"}, {"silent": "transcription"}])
+def test_audio_survives_when_only_the_check_fails(ws, monkeypatch, capsys, tools):
+    monkeypatch.setattr(speech, "run_tool", FakeTools(**tools))
     assert main(["speak", str(ws.video)]) == 0
     assert ws.summary_audio.read_bytes() == b"new"
     assert "not checked" in capsys.readouterr().out

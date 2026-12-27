@@ -20,10 +20,11 @@ def extract_pages(video: Path, spreads: list[Spread], ws: Workspace) -> list[Pat
     for folder in (ws.frames, ws.pages):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
+    ws.transcript.unlink(missing_ok=True)
 
     def extract(numbered: tuple[int, Spread]) -> list[Path]:
         number, spread = numbered
-        frame = ws.frames / f"{number:03d}.png"
+        frame = ws.frames / f"{number:03d}.jpg"
         _extract_frame(video, spread.best, frame)
         return _split(frame, ws.pages)
 
@@ -35,7 +36,7 @@ def extract_pages(video: Path, spreads: list[Spread], ws: Workspace) -> list[Pat
 
 def _extract_frame(video: Path, second: float, output: Path) -> None:
     command = ["ffmpeg", "-v", "error", "-y", "-ss", f"{second:.3f}", "-i", str(video)]
-    subprocess.run([*command, "-frames:v", "1", str(output)], check=False)
+    subprocess.run([*command, "-frames:v", "1", "-q:v", "2", str(output)], check=False)
     if not output.exists():
         raise HonyomiError(f"Could not extract the frame at {second:.1f}s")
 
@@ -52,12 +53,12 @@ def _split(frame: Path, folder: Path) -> list[Path]:
         scaled = cv2.resize(
             part, None, fx=c.PAGE_SCALE, fy=c.PAGE_SCALE, interpolation=cv2.INTER_CUBIC
         )
-        paths.append(_write_image(folder / f"{frame.stem}_{side}.png", straighten(scaled)))
+        paths.append(_write_image(folder / f"{frame.stem}_{side}.jpg", straighten(scaled)))
     return paths
 
 
 def _write_image(path: Path, image: np.ndarray) -> Path:
-    cv2.imencode(path.suffix, image)[1].tofile(path)
+    cv2.imencode(path.suffix, image, [cv2.IMWRITE_JPEG_QUALITY, c.PAGE_QUALITY])[1].tofile(path)
     return path
 
 
@@ -70,8 +71,9 @@ def find_gutter(image: np.ndarray) -> int | None:
     # The crease is one long line; text columns are broken up by the gaps between characters.
     crease = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((height // 20, 1), np.uint8))
     ink[cv2.dilate(crease, np.ones((9, 5), np.uint8)) > 0] = 0
-    density = ink[int(height * 0.2) : int(height * 0.8)].mean(axis=0)
-    empty = density < 0.25 * np.median(density[density > 0]) if density.any() else density > 0
+    # Use the full text height, so that short columns beside the gutter still count as text.
+    density = ink[int(height * 0.05) : int(height * 0.95)].mean(axis=0)
+    empty = density < 0.015
     start, stop = int(width * 0.3), int(width * 0.7)
     bands = _runs(empty[start:stop])
     if not bands:
@@ -104,7 +106,7 @@ def _write_contact_sheets(spreads: list[Spread], ws: Workspace) -> None:
         old.unlink()
     for sheet, first in enumerate(range(0, len(spreads), c.SPREADS_PER_SHEET), 1):
         group = list(enumerate(spreads, 1))[first : first + c.SPREADS_PER_SHEET]
-        thumbnails = [_thumbnail(ws.frames / f"{n:03d}.png", n, spread) for n, spread in group]
+        thumbnails = [_thumbnail(ws.frames / f"{n:03d}.jpg", n, spread) for n, spread in group]
         blank = np.zeros_like(thumbnails[0])
         thumbnails += [blank] * (-len(thumbnails) % 3)
         rows = [np.hstack(thumbnails[i : i + 3]) for i in range(0, len(thumbnails), 3)]

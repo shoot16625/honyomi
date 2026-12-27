@@ -9,12 +9,18 @@ MOTION_SIZE = (480, 270)
 # Tuned on handheld footage, where a fixed motion threshold missed spreads.
 STILL_PERCENTILE = 20
 TURN_PERCENTILE = 75
-TURN_RATIO = 3.0
+TURN_RATIO = 2.5
 MOTION_FLOOR = 1.0
-THRESHOLD_POSITION = 0.5
+# Low on purpose: a repeated spread is harmless, a missed one loses pages.
+THRESHOLD_POSITION = 0.3
 MIN_SPREAD_SECONDS = 0.8
 
+SHORT_HOLD_SECONDS = 0.5
+LONG_SPREAD_RATIO = 2.5
+LONG_SPREAD_SECONDS = 10.0
+
 PAGE_SCALE = 1.5
+PAGE_QUALITY = 92
 SPREADS_PER_SHEET = 12
 
 LOW_CONFIDENCE = 0.85
@@ -25,6 +31,7 @@ IRODORI_REPOSITORY = "https://github.com/Aratako/Irodori-TTS.git"
 IRODORI_COMMIT = "f3c7855777276a46fc8114034226fb2288b53424"
 IRODORI_DIR = Path.home() / "Library/Caches/honyomi/irodori-tts"
 IRODORI_MODEL = "Aratako/Irodori-TTS-v5-Small"
+WHISPER_REQUIREMENT = "mlx-whisper==0.4.3"
 WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo-q4"
 DOWNLOAD_NOTICE = (
     "Setup downloads about 7 GB, including the 4.4 GB voice model. "

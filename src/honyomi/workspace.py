@@ -29,6 +29,10 @@ class Workspace:
         return self.work / "ocr"
 
     @property
+    def transcript(self) -> Path:
+        return self.work / "text.md"
+
+    @property
     def summary_text(self) -> Path:
         return self.root / "summary.txt"
 

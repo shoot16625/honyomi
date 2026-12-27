@@ -24,6 +24,7 @@ You get `summary.m4a` and its script, `summary.txt`, in `book_honyomi/` next to 
 - [Claude Code](https://claude.com/claude-code)
 - `brew install ffmpeg uv git`
 - About 7 GB of free space for the tools and models, downloaded on first use after you agree
+- About 4 MB of working space per spread, which you can delete afterwards
 
 ## Install
 
@@ -42,12 +43,14 @@ describe it: "in a soft, calm woman's voice".
 - Film in 4K, in good light, from straight above. A stand helps.
 - Fill the frame with the book, and keep all four edges visible.
 - Hold the right page flat, with your fingers on the margin.
-- Pause about 4 seconds on each spread.
+- Pause about 4 seconds on each spread, and turn pages briskly.
+- Check that the video is not sideways. iPhones can get this wrong when they point straight down.
 
 ## Limitations
 
 - Made for vertically typeset Japanese books. Horizontal text is not well tested.
 - Figures and maps are not described unless Claude looks at the page.
+- Tested on a short video so far, not on a whole book. Long books use more of your Claude usage.
 - It is a summary, and it can contain mistakes. Check the book before relying on a detail.
 
 ## Privacy and copyright
@@ -58,7 +61,8 @@ are sent to Claude to write the summary.
 Honyomi is for private use with books you own. Do not share the audio, scripts, or page images of
 copyrighted books. Do not use it to imitate a real person's voice.
 
-The narration carries an inaudible watermark that marks it as AI-generated.
+Irodori-TTS adds an inaudible watermark that marks the narration as AI-generated, when its watermark
+model is available.
 
 ## Development
 

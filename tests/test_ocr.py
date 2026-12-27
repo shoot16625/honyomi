@@ -1,8 +1,12 @@
 import json
+from pathlib import Path
 
 import pytest
 
+from honyomi import ocr
+from honyomi.cli import main
 from honyomi.ocr import combine
+from honyomi.workspace import Workspace
 
 
 @pytest.fixture
@@ -32,3 +36,34 @@ def test_page_without_text_is_reported(combined):
 
 def test_page_with_missing_result_is_reported(combined):
     assert "## 003_1R\n\n(OCR result missing)" in combined
+
+
+@pytest.fixture
+def ws(tmp_path):
+    video = tmp_path / "本 [1].mov"
+    video.touch()
+    workspace = Workspace(video)
+    workspace.pages.mkdir(parents=True)
+    (workspace.pages / "001_1R.jpg").touch()
+    return workspace
+
+
+def test_brackets_in_the_video_name_do_not_reach_the_ocr_tool(ws, monkeypatch):
+    def fake(command, log):
+        source = Path(command[command.index("--sourcedir") + 1])
+        output = Path(command[command.index("--output") + 1])
+        assert "[" not in f"{source}{output}"
+        for page in source.iterdir():
+            lines = [{"text": "本文", "confidence": 0.9}]
+            (output / f"{page.stem}.json").write_text(json.dumps({"contents": [lines]}))
+
+    monkeypatch.setattr(ocr, "run_tool", fake)
+    assert main(["ocr", str(ws.video)]) == 0
+    assert "本文" in ws.transcript.read_text()
+
+
+def test_ocr_that_writes_nothing_is_an_error(ws, monkeypatch):
+    monkeypatch.setattr(ocr, "run_tool", lambda command, log: None)
+    ws.transcript.write_text("old")
+    assert main(["ocr", str(ws.video)]) == 1
+    assert not ws.transcript.exists()

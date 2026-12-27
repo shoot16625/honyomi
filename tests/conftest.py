@@ -8,7 +8,7 @@ WIDTH, HEIGHT = 3840, 2160
 WOOD, CREAM, INK = (90, 140, 190), (215, 230, 235), (50, 50, 50)
 
 
-def spread_image(gutter: int = 2150, seed: int = 0) -> np.ndarray:
+def spread_image(gutter: int = 2150, seed: int = 0, short_columns: int = 0) -> np.ndarray:
     """Two pages of vertical strokes with a slanted crease between them, on a wooden desk."""
     rng = np.random.default_rng(seed)
     image = np.full((HEIGHT, WIDTH, 3), WOOD, np.uint8)
@@ -17,7 +17,8 @@ def spread_image(gutter: int = 2150, seed: int = 0) -> np.ndarray:
     for side in (-1, 1):
         for column in range(14):
             x = gutter + side * (130 + column * 80)
-            for y in range(250, 1950, 50):
+            is_short = side == 1 and column < short_columns
+            for y in range(250, 400 if is_short else 1950, 50):
                 if rng.random() < 0.9:
                     cv2.rectangle(image, (x - 18, y), (x + 18, y + 34), INK, 5)
     return image

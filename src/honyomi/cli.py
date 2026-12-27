@@ -10,7 +10,7 @@ from honyomi.errors import HonyomiError
 from honyomi.ocr import run_ocr
 from honyomi.pages import extract_pages
 from honyomi.speech import speak
-from honyomi.spreads import find_spreads, measure
+from honyomi.spreads import Spread, describe_doubts, find_spreads, measure
 from honyomi.workspace import Workspace
 
 
@@ -28,6 +28,14 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True)
     frames = commands.add_parser("frames", help="extract page images from a video")
     frames.add_argument("video", type=Path)
+    frames.add_argument(
+        "--at",
+        type=float,
+        action="append",
+        default=[],
+        metavar="SECONDS",
+        help="also use the frame at this time; can be repeated",
+    )
     frames.set_defaults(run=_frames)
     ocr = commands.add_parser("ocr", help="transcribe the page images")
     ocr.add_argument("video", type=Path)
@@ -54,13 +62,18 @@ def _workspace(args: argparse.Namespace) -> Workspace:
 
 def _frames(args: argparse.Namespace) -> int:
     ws = _workspace(args)
-    spreads = find_spreads(*measure(ws.video), fps=ANALYSIS_FPS)
+    motion, sharpness = measure(ws.video)
+    found = find_spreads(motion, sharpness, fps=ANALYSIS_FPS)
+    added = [Spread(second, second, second) for second in args.at]
+    spreads = sorted(found + added, key=lambda spread: spread.best)
     if not spreads:
         raise HonyomiError("No spread was held still long enough. Pause longer on each spread.")
     pages = extract_pages(ws.video, spreads, ws)
     print(f"{len(spreads)} spreads, {len(pages)} page images in {ws.pages}")
     for number, spread in enumerate(spreads, 1):
         print(f"  {number:03d}  {spread.start:.1f}-{spread.end:.1f}s, using {spread.best:.1f}s")
+    for doubt in describe_doubts(motion, found, fps=ANALYSIS_FPS):
+        print(f"  Check {doubt}")
     print(f"Check {ws.work}/contact_sheet_*.jpg for missing or repeated spreads")
     return 0
 

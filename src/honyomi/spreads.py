@@ -2,7 +2,6 @@
 
 import subprocess
 from dataclasses import dataclass
-from itertools import groupby
 from pathlib import Path
 
 import cv2
@@ -22,15 +21,39 @@ class Spread:
 
 
 def find_spreads(motion: np.ndarray, sharpness: np.ndarray, fps: float) -> list[Spread]:
-    threshold = _turn_threshold(motion)
-    min_length = round(c.MIN_SPREAD_SECONDS * fps)
     spreads = []
-    for is_still, group in groupby(range(len(motion)), key=lambda i: motion[i] < threshold):
-        indexes = list(group)
-        if is_still and len(indexes) >= min_length:
-            best = max(indexes, key=lambda i: sharpness[i])
-            spreads.append(Spread(indexes[0] / fps, (indexes[-1] + 1) / fps, best / fps))
+    for start, stop in _still_runs(motion):
+        if stop - start >= c.MIN_SPREAD_SECONDS * fps:
+            best = start + int(np.argmax(sharpness[start:stop]))
+            spreads.append(Spread(start / fps, stop / fps, best / fps))
     return spreads
+
+
+def describe_doubts(motion: np.ndarray, spreads: list[Spread], fps: float) -> list[str]:
+    """List the places where a spread may have been missed."""
+    doubts = [
+        f"{start / fps:.1f}s: held still too briefly to use"
+        for start, stop in _still_runs(motion)
+        if c.SHORT_HOLD_SECONDS <= (stop - start) / fps < c.MIN_SPREAD_SECONDS
+    ]
+    lengths = [spread.end - spread.start for spread in spreads]
+    limit = c.LONG_SPREAD_SECONDS
+    if len(spreads) >= 3:
+        limit = c.LONG_SPREAD_RATIO * float(np.median(lengths))
+    doubts += [
+        f"{spread.start:.1f}-{spread.end:.1f}s: unusually long; may hide a page turn"
+        for spread, length in zip(spreads, lengths, strict=True)
+        if length > limit
+    ]
+    return doubts
+
+
+def _still_runs(motion: np.ndarray) -> list[tuple[int, int]]:
+    still = motion < _turn_threshold(motion)
+    # One sample is too short for a page turn, so it is only a jolt.
+    still[1:-1] |= still[:-2] & still[2:]
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], still.astype(int), [0]])))
+    return list(zip(edges[::2].tolist(), edges[1::2].tolist(), strict=True))
 
 
 def _turn_threshold(motion: np.ndarray) -> float:

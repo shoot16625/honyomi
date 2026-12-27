@@ -22,14 +22,22 @@ def speak(ws: Workspace, voice: str, force: bool) -> bool:
     encode = ["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "128k"]
     run_tool([*encode, str(encoded)], ws.work / "encoding.log")
     encoded.replace(ws.summary_audio)
-    heard = ws.work / "heard.txt"
-    heard.unlink(missing_ok=True)
     try:
-        run_tool(transcription_command(wav, ws.work), ws.work / "transcription.log")
+        transcribe(wav, ws.work / "heard.txt", ws.work / "transcription.log")
     except HonyomiError:
         return False
-    (ws.work / "summary.txt").replace(heard)
     return True
+
+
+def transcribe(audio: Path, output: Path, log: Path) -> None:
+    written = output.with_name(f"{audio.stem}.txt")
+    for old in (written, output):
+        old.unlink(missing_ok=True)
+    run_tool(transcription_command(audio, output.parent), log)
+    # mlx_whisper reports success even when it skips a file.
+    if not written.exists():
+        raise HonyomiError(f"Transcription failed. See {log}")
+    written.replace(output)
 
 
 def synthesis_command(text: str, voice: str, output: Path) -> list[str]:
@@ -47,6 +55,6 @@ def synthesis_command(text: str, voice: str, output: Path) -> list[str]:
 
 
 def transcription_command(audio: Path, folder: Path) -> list[str]:
-    command = ["uvx", "--python", "3.12", "--from", "mlx-whisper", "mlx_whisper"]
+    command = ["uvx", "--python", "3.12", "--from", c.WHISPER_REQUIREMENT, "mlx_whisper"]
     command += ["--model", c.WHISPER_MODEL, "--language", "ja", "--output-format", "txt"]
     return [*command, "--output-dir", str(folder), str(audio)]

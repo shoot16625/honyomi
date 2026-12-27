@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 
 from honyomi import constants as c
@@ -11,16 +12,29 @@ from honyomi.workspace import Workspace
 
 
 def run_ocr(ws: Workspace) -> Path:
-    pages = sorted(ws.pages.glob("*.png"))
+    ws.transcript.unlink(missing_ok=True)
+    pages = sorted(ws.pages.glob("*.jpg"))
     if not pages:
         raise HonyomiError("No page images yet. Run: honyomi frames VIDEO")
-    shutil.rmtree(ws.ocr, ignore_errors=True)
-    ws.ocr.mkdir(parents=True)
-    command = ["ndlocr-lite", "--sourcedir", str(ws.pages), "--output", str(ws.ocr), "--json-only"]
-    run_tool(command, ws.work / "ocr.log")
-    output = ws.work / "text.md"
-    output.write_text(combine(ws.ocr, pages), encoding="utf-8")
-    return output
+    log = ws.work / "ocr.log"
+    recognize(ws.pages, ws.ocr, log)
+    if not any(ws.ocr.glob("*.json")):
+        raise HonyomiError(f"The OCR wrote no results. See {log}")
+    ws.transcript.write_text(combine(ws.ocr, pages), encoding="utf-8")
+    return ws.transcript
+
+
+def recognize(images: Path, output: Path, log: Path) -> None:
+    """Run NDLOCR-Lite through a plainly named folder: it treats [ ] in paths as a pattern."""
+    shutil.rmtree(output, ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix="honyomi-") as folder:
+        source, results = Path(folder, "images"), Path(folder, "results")
+        source.symlink_to(images, target_is_directory=True)
+        results.mkdir()
+        command = ["uvx", "--python", "3.13", "--from", c.NDLOCR_REQUIREMENT, "ndlocr-lite"]
+        command += ["--sourcedir", str(source), "--output", str(results), "--json-only"]
+        run_tool(command, log)
+        shutil.copytree(results, output)
 
 
 def combine(ocr_dir: Path, pages: list[Path]) -> str:
