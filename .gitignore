@@ -1,0 +1,11 @@
+.DS_Store
+.venv/
+__pycache__/
+
+# Never commit book footage or anything derived from it
+*_honyomi/
+*.mov
+*.MOV
+*.mp4
+*.m4a
+*.wav
