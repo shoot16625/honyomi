@@ -16,7 +16,9 @@ from honyomi.straighten import straighten
 from honyomi.workspace import Workspace
 
 
-def extract_pages(video: Path, spreads: list[Spread], ws: Workspace) -> list[Path]:
+def extract_pages(
+    video: Path, spreads: list[Spread], ws: Workspace, horizontal: bool = False
+) -> list[Path]:
     for folder in (ws.frames, ws.pages):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
@@ -26,7 +28,7 @@ def extract_pages(video: Path, spreads: list[Spread], ws: Workspace) -> list[Pat
         number, spread = numbered
         frame = ws.frames / f"{number:03d}.jpg"
         _extract_frame(video, spread.best, frame)
-        return _split(frame, ws.pages)
+        return _split(frame, ws.pages, horizontal)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         pages = [page for group in pool.map(extract, enumerate(spreads, 1)) for page in group]
@@ -41,11 +43,13 @@ def _extract_frame(video: Path, second: float, output: Path) -> None:
         raise HonyomiError(f"Could not extract the frame at {second:.1f}s")
 
 
-def _split(frame: Path, folder: Path) -> list[Path]:
+def _split(frame: Path, folder: Path, horizontal: bool) -> list[Path]:
     image = cv2.imdecode(np.fromfile(frame, np.uint8), cv2.IMREAD_COLOR)
     gutter = find_gutter(image)
     if gutter is None:
         parts = {"0F": image}
+    elif horizontal:
+        parts = {"1L": image[:, :gutter], "2R": image[:, gutter:]}
     else:
         parts = {"1R": image[:, gutter:], "2L": image[:, :gutter]}
     paths = []
@@ -53,7 +57,9 @@ def _split(frame: Path, folder: Path) -> list[Path]:
         scaled = cv2.resize(
             part, None, fx=c.PAGE_SCALE, fy=c.PAGE_SCALE, interpolation=cv2.INTER_CUBIC
         )
-        paths.append(_write_image(folder / f"{frame.stem}_{side}.jpg", straighten(scaled)))
+        # Straightening works on vertical columns; the other OCR copes with sloping lines.
+        page = scaled if horizontal else straighten(scaled)
+        paths.append(_write_image(folder / f"{frame.stem}_{side}.jpg", page))
     return paths
 
 

@@ -24,8 +24,10 @@ class Problem:
     fix: str
 
 
-def check() -> list[Problem]:
+def check(language: str = "ja") -> list[Problem]:
     problems = _unmet_requirements()
+    if language != "ja":
+        return problems  # The other tools are fetched when they are first used.
     marker = _marker()
     if not marker.is_file() or marker.read_text() != _versions():
         problems.append(Problem("OCR and speech tools", SETUP))

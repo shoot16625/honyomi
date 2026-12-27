@@ -1,11 +1,15 @@
 [project]
 name = "honyomi"
 version = "0.1.0"
-description = "Turn a video of flipping through a Japanese book into a narrated summary"
+description = "Turn a video of flipping through a book into a narrated summary"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
-dependencies = ["numpy>=2.2", "opencv-python-headless>=4.11"]
+dependencies = [
+    "numpy>=2.2",
+    "opencv-python-headless>=4.11",
+    "pyobjc-framework-vision>=11 ; sys_platform == 'darwin'",
+]
 
 [project.scripts]
 honyomi = "honyomi.cli:main"

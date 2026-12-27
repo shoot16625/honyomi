@@ -8,16 +8,21 @@ from pathlib import Path
 from honyomi import constants as c
 from honyomi.errors import HonyomiError
 from honyomi.process import run_tool
+from honyomi.vision import recognize_page, resolve_language
 from honyomi.workspace import Workspace
 
 
-def run_ocr(ws: Workspace) -> Path:
+def run_ocr(ws: Workspace, language: str) -> Path:
+    foreign = None if language.split("-")[0].lower() == "ja" else resolve_language(language)
     ws.transcript.unlink(missing_ok=True)
     pages = sorted(ws.pages.glob("*.jpg"))
     if not pages:
         raise HonyomiError("No page images yet. Run: honyomi frames VIDEO")
     log = ws.work / "ocr.log"
-    recognize(ws.pages, ws.ocr, log)
+    if foreign:
+        _recognize_foreign(pages, ws.ocr, foreign)
+    else:
+        recognize(ws.pages, ws.ocr, log)
     if not any(ws.ocr.glob("*.json")):
         raise HonyomiError(f"The OCR wrote no results. See {log}")
     ws.transcript.write_text(combine(ws.ocr, pages), encoding="utf-8")
@@ -35,6 +40,14 @@ def recognize(images: Path, output: Path, log: Path) -> None:
         command += ["--sourcedir", str(source), "--output", str(results), "--json-only"]
         run_tool(command, log)
         shutil.copytree(results, output)
+
+
+def _recognize_foreign(pages: list[Path], output: Path, language: str) -> None:
+    shutil.rmtree(output, ignore_errors=True)
+    output.mkdir(parents=True)
+    for page in pages:
+        result = json.dumps({"contents": [recognize_page(page, language)]}, ensure_ascii=False)
+        (output / f"{page.stem}.json").write_text(result, encoding="utf-8")
 
 
 def combine(ocr_dir: Path, pages: list[Path]) -> str:

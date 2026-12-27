@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 
 from honyomi import ocr
@@ -67,3 +69,18 @@ def test_ocr_that_writes_nothing_is_an_error(ws, monkeypatch):
     ws.transcript.write_text("old")
     assert main(["ocr", str(ws.video)]) == 1
     assert not ws.transcript.exists()
+
+
+def test_foreign_books_use_the_ocr_built_into_macos(ws):
+    page = np.full((400, 1400, 3), 255, np.uint8)
+    for line, text in enumerate(["The harbor town had", "three clocks."]):
+        place = (60, 150 + 120 * line)
+        cv2.putText(page, text, place, cv2.FONT_HERSHEY_DUPLEX, 3, (0, 0, 0), 5)
+    (ws.pages / "001_1R.jpg").write_bytes(cv2.imencode(".jpg", page)[1].tobytes())
+    assert main(["ocr", str(ws.video), "--language", "en"]) == 0
+    assert "The harbor town had\nthree clocks." in ws.transcript.read_text()
+
+
+def test_unknown_book_language_is_an_error(ws, capsys):
+    assert main(["ocr", str(ws.video), "--language", "xx"]) == 1
+    assert "en-US" in capsys.readouterr().err

@@ -1,12 +1,14 @@
 {
   "name": "honyomi",
   "description": "Honyomi, a book-to-audio summary skill",
-  "owner": { "name": "uchidash" },
+  "owner": {
+    "name": "uchidash"
+  },
   "plugins": [
     {
       "name": "honyomi",
       "source": "./",
-      "description": "Turn a video of flipping through a Japanese book into a narrated summary"
+      "description": "Turn a video of flipping through a book into a narrated summary"
     }
   ]
 }

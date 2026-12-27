@@ -16,6 +16,7 @@ class FakeTools:
     def __init__(self, broken: str = "", silent: str = ""):
         self.broken = broken
         self.silent = silent
+        self.commands: dict[str, list[str]] = {}
 
     def __call__(self, command: list[str], log: Path) -> None:
         name = log.stem
@@ -23,8 +24,11 @@ class FakeTools:
             raise HonyomiError(f"{name} failed")
         if name == self.silent:
             return
+        self.commands[name] = command
         if name == "synthesis":
-            Path(command[command.index("--output-wav") + 1]).write_bytes(b"wav")
+            is_japanese = "--output-wav" in command
+            output = option(command, "--output-wav") if is_japanese else command[-1]
+            Path(output).write_bytes(b"wav")
         elif name == "encoding":
             Path(command[-1]).write_bytes(b"new")
         elif name == "transcription":
@@ -104,3 +108,18 @@ def test_missing_script_is_an_error(ws, monkeypatch, capsys):
     ws.summary_text.unlink()
     assert main(["speak", str(ws.video)]) == 1
     assert "summary.txt" in capsys.readouterr().err
+
+
+def test_other_languages_use_kokoro(ws, monkeypatch):
+    tools = FakeTools()
+    monkeypatch.setattr(speech, "run_tool", tools)
+    assert main(["speak", str(ws.video), "--language", "en"]) == 0
+    assert "af_heart" in tools.commands["synthesis"]
+    assert option(tools.commands["transcription"], "--language") == "en"
+
+
+def test_a_voice_can_be_chosen(ws, monkeypatch):
+    tools = FakeTools()
+    monkeypatch.setattr(speech, "run_tool", tools)
+    main(["speak", str(ws.video), "--language", "en", "--voice", "am_michael"])
+    assert "am_michael" in tools.commands["synthesis"]

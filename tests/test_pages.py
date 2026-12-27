@@ -61,3 +61,10 @@ def test_frames_discards_the_old_transcript(tmp_path):
     ws.transcript.write_text("old")
     assert main(["frames", str(video)]) == 0
     assert not ws.transcript.exists()
+
+
+def test_horizontal_books_are_read_from_the_left_page(tmp_path):
+    video = make_video(tmp_path / "book.mp4", spreads=1)
+    assert main(["frames", str(video), "--horizontal"]) == 0
+    pages = sorted(Workspace(video).pages.iterdir())
+    assert [page.name for page in pages] == ["001_1L.jpg", "001_2R.jpg"]

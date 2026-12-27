@@ -41,3 +41,14 @@ DOWNLOAD_NOTICE = (
 DEFAULT_VOICE = "落ち着いた低めの声の中年男性。温かみのあるナレーター"
 STYLE = "落ち着いて、聞き取りやすく語りかけるように朗読する"
 SEED = 42
+
+# kokoro-mlx 0.1.4 cannot speak English with newer torch versions.
+KOKORO_REQUIREMENTS = ("kokoro-mlx==0.1.4", "torch<2.10")
+KOKORO_VOICES = {
+    "en": "af_heart",
+    "es": "ef_dora",
+    "fr": "ff_siwis",
+    "it": "if_sara",
+    "pt": "pf_dora",
+}
+NARRATION_LANGUAGES = ("ja", *KOKORO_VOICES)

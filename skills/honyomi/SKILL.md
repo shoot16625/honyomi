@@ -1,25 +1,44 @@
 ---
 name: honyomi
-description: Turn a video of someone flipping through a Japanese book into a narrated audio summary. Use when the user gives a video of book pages and wants to listen to it, read it, or have it summarized (本の動画を要約, 本を読み上げ, ページをめくった動画).
+description: Turn a video of someone flipping through a book, in Japanese or another language, into a narrated audio summary. Use when the user gives a video of book pages and wants to listen to it, read it, or have it summarized (本の動画を要約, 本を読み上げ, ページをめくった動画).
 argument-hint: <video path> [voice description]
 ---
 
 # Honyomi
 
-Run every command as:
+This file is `<plugin root>/skills/honyomi/SKILL.md`. Run every command as:
 
 ```bash
-uv run --project "${CLAUDE_PLUGIN_ROOT}" honyomi <command>
+uv run --project "<plugin root>" honyomi <command>
 ```
+
+If there is no `pyproject.toml` at the plugin root, the skill was installed on its own. Then use:
+
+```bash
+uvx --python 3.13 --from git+https://github.com/shoot16625/honyomi honyomi <command>
+```
+
+The commands need the network on first use, the GPU, and `~/Library/Caches`. If a sandbox blocks them,
+ask the user to approve running them outside it.
 
 If `uv` itself is not found, ask the user to run `brew install ffmpeg uv git` first.
 
 Always quote the video path. Output goes to `<video name>_honyomi/` next to the video. Talk to the
 user in their language.
 
+## Languages
+
+The book and the narration can be in different languages. Work out the book's language from its pages.
+Narrate in the language the user is writing in, unless they ask for another. Narration can be in
+Japanese (`ja`), English (`en`), Spanish (`es`), French (`fr`), Italian (`it`), or Portuguese (`pt`);
+for any other language, ask which of these to use.
+
 ## 1. Check the tools
 
-Run `doctor`. If anything is missing, tell the user what it is and that setup downloads about 7 GB,
+Run `doctor --language <narration>`. Only Japanese narration needs setup. For the others, the voice
+and speech recognition models, about 1 GB, are fetched the first time `speak` runs; tell the user.
+
+For Japanese, run `doctor`. If anything is missing, tell the user what it is and that setup downloads about 7 GB,
 and ask before running `setup --yes`. Tools marked `brew install` are theirs to install or approve.
 Run setup in the background; it can take many minutes.
 
@@ -27,7 +46,8 @@ Run setup in the background; it can take many minutes.
 
 For a video longer than about 3 minutes, run `frames` and `ocr` in the background.
 
-Run `frames VIDEO`, then look at every `work/contact_sheet_*.jpg`. Check for:
+Run `frames VIDEO`, adding `--horizontal` for a book whose lines run left to right. If the contact sheet
+shows that you chose wrong, run it again. Then look at every `work/contact_sheet_*.jpg`. Check for:
 
 - **Missing spreads.** Page numbers must continue from one spread to the next.
   Look closely at the times printed after `Check`.
@@ -41,11 +61,12 @@ still cannot be recovered, ask the user whether to film it again or go on withou
 If the pages are sideways, rotate a copy of the video with ffmpeg and start again.
 
 `1R` is the right page, read first in a vertically typeset book. `2L` is the left page. `0F` is a
-frame that could not be split. For a horizontally typeset book, read `2L` before `1R`.
+frame that could not be split. With `--horizontal`, the pages are `1L`, then `2R`.
 
 ## 3. Read the pages
 
-Run `ocr VIDEO`, then read all of `work/text.md`. For a long book, read it in
+Run `ocr VIDEO`, adding `--language <code>` (such as `en` or `zh-Hans`) for a book that is not in
+Japanese. An unknown code prints the available ones. Then read all of `work/text.md`. For a long book, read it in
 parts and write notes on each part to `work/notes.md`, so nothing is lost before the script is written. `[?]` marks lines the OCR was unsure of, but wrong
 lines can lack the mark, and phrases can be missing altogether. Where the text does not make sense or
 does not connect, read that image in `work/pages/`. Do not read images of pages that already make
@@ -64,25 +85,28 @@ Never guess at a passage you cannot read. Leave it out and report it.
 
 If `summary.txt` already exists, ask before replacing it.
 
-Write `summary.txt` in Japanese, to be understood by ear alone:
+Write `summary.txt` in the narration language, to be understood by ear alone:
 
 - Start with the title or chapter and the pages covered, then go through the content in order.
 - Keep sentences short. Avoid parentheses, bullet marks, and words that only make sense in writing.
 - Say whose view it is when the author gives an opinion.
 - Add nothing that is not in the book, even when you know more about the subject.
 - Put it in your own words. Do not copy long passages.
-- Aim for about 4 minutes of audio per 10 pages (about 1,300 characters), and less per page for a
+- Aim for about 4 minutes of audio per 10 pages (about 1,300 Japanese characters or 600 English words), and less per page for a
   whole book. Follow the user if they ask for another length.
-- Write rare names and words with uncertain readings in hiragana.
+- In Japanese, write rare names and words with uncertain readings in hiragana.
+- When the book is in another language, give names and terms the way the listener's language does.
 
 ## 5. Narrate it
 
-Run `speak VIDEO`. Pass `--voice "<description in Japanese>"` if the user asked for a voice; describe
-a kind of voice, never a real person's. For more than about 10 minutes of audio, run it in the
+Run `speak VIDEO --language <narration>`. If the user asked for a voice, add `--voice`. For Japanese, it
+is a description in Japanese of a kind of voice, never a real person's. For other languages, it is a
+[Kokoro voice name](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md), such as `am_michael`. For more than about 10 minutes of audio, run it in the
 background. If audio already exists, ask before using `--force`.
 
-Compare `work/heard.txt` with the script. Ignore different kanji with the same reading. If a word was
-probably misread, rewrite it in hiragana and run `speak --force` again, once at most.
+Compare `work/heard.txt` with the script. Ignore spelling differences that sound the
+same, such as other kanji with the same reading. If a word was probably misread, respell it the way it
+sounds (in hiragana for Japanese) and run `speak --force` again, once at most.
 
 ## 6. Report
 

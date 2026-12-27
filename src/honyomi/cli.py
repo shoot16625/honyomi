@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from honyomi.constants import ANALYSIS_FPS, DEFAULT_VOICE, DOWNLOAD_NOTICE
+from honyomi.constants import ANALYSIS_FPS, DOWNLOAD_NOTICE, NARRATION_LANGUAGES
 from honyomi.environment import Problem, check, install
 from honyomi.errors import HonyomiError
 from honyomi.ocr import run_ocr
@@ -36,21 +36,35 @@ def _parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="also use the frame at this time; can be repeated",
     )
+    frames.add_argument(
+        "--horizontal",
+        action="store_true",
+        help="read left pages first, for left-to-right text",
+    )
     frames.set_defaults(run=_frames)
     ocr = commands.add_parser("ocr", help="transcribe the page images")
     ocr.add_argument("video", type=Path)
+    ocr.add_argument("--language", default="ja", help="language of the book, such as en or fr-FR")
     ocr.set_defaults(run=_ocr)
     speech = commands.add_parser("speak", help="narrate summary.txt")
     speech.add_argument("video", type=Path)
-    speech.add_argument("--voice", default=DEFAULT_VOICE, help="describe the voice, in Japanese")
+    speech.add_argument("--voice", help="a description for Japanese, or a Kokoro voice name")
+    _add_narration_language(speech)
     speech.add_argument("--force", action="store_true", help="replace existing audio")
     speech.set_defaults(run=_speak)
     doctor = commands.add_parser("doctor", help="check the required tools and models")
+    _add_narration_language(doctor)
     doctor.set_defaults(run=_doctor)
-    setup = commands.add_parser("setup", help="install the required tools and models")
+    setup = commands.add_parser("setup", help="install the tools for Japanese narration")
     setup.add_argument("--yes", action="store_true", help="start the download")
     setup.set_defaults(run=_setup)
     return parser
+
+
+def _add_narration_language(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--language", choices=NARRATION_LANGUAGES, default="ja", help="language of the narration"
+    )
 
 
 def _workspace(args: argparse.Namespace) -> Workspace:
@@ -68,7 +82,7 @@ def _frames(args: argparse.Namespace) -> int:
     spreads = sorted(found + added, key=lambda spread: spread.best)
     if not spreads:
         raise HonyomiError("No spread was held still long enough. Pause longer on each spread.")
-    pages = extract_pages(ws.video, spreads, ws)
+    pages = extract_pages(ws.video, spreads, ws, args.horizontal)
     print(f"{len(spreads)} spreads, {len(pages)} page images in {ws.pages}")
     for number, spread in enumerate(spreads, 1):
         print(f"  {number:03d}  {spread.start:.1f}-{spread.end:.1f}s, using {spread.best:.1f}s")
@@ -79,7 +93,7 @@ def _frames(args: argparse.Namespace) -> int:
 
 
 def _ocr(args: argparse.Namespace) -> int:
-    output = run_ocr(_workspace(args))
+    output = run_ocr(_workspace(args), args.language)
     text = output.read_text(encoding="utf-8")
     print(f"{text.count('## ')} pages, {text.count('[?] ')} doubtful lines in {output}")
     return 0
@@ -87,7 +101,7 @@ def _ocr(args: argparse.Namespace) -> int:
 
 def _speak(args: argparse.Namespace) -> int:
     ws = _workspace(args)
-    transcribed = speak(ws, args.voice, args.force)
+    transcribed = speak(ws, args.language, args.voice, args.force)
     print(f"Audio: {ws.summary_audio}")
     if transcribed:
         print(f"Compare {ws.work / 'heard.txt'} with {ws.summary_text}")
@@ -97,7 +111,7 @@ def _speak(args: argparse.Namespace) -> int:
 
 
 def _doctor(args: argparse.Namespace) -> int:
-    return _report(check())
+    return _report(check(args.language))
 
 
 def _setup(args: argparse.Namespace) -> int:

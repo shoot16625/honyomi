@@ -82,3 +82,8 @@ def test_setup_stops_when_homebrew_tools_are_missing(tools, monkeypatch):
     monkeypatch.setattr(environment, "which", lambda name: None if name == "ffmpeg" else name)
     assert main(["setup", "--yes"]) == 1
     assert tools.steps == []
+
+
+def test_only_japanese_narration_needs_setup(tools):
+    assert main(["doctor"]) == 1
+    assert main(["doctor", "--language", "en"]) == 0
