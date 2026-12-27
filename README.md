@@ -2,8 +2,7 @@
 
 Film yourself flipping through a Japanese book, and listen to a summary of it.
 
-> **Status:** in design. Nothing to install yet. See the
-> [design document](docs/superpowers/specs/2026-12-28-honyomi-design.md).
+> **Status:** in development. Nothing to install yet.
 
 Honyomi (本読み, "book reading") will be a [Claude Code](https://claude.com/claude-code) skill for
 Apple Silicon Macs:
