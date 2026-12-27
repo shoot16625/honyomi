@@ -1,0 +1,10 @@
+{
+  "name": "honyomi",
+  "version": "0.1.0",
+  "description": "Turn a video of flipping through a Japanese book into a narrated summary",
+  "author": { "name": "uchidash" },
+  "license": "MIT",
+  "keywords": ["book", "ocr", "text-to-speech", "japanese", "summary"],
+  "homepage": "https://github.com/shoot16625/honyomi",
+  "repository": "https://github.com/shoot16625/honyomi"
+}
