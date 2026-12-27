@@ -10,7 +10,9 @@ import numpy as np
 
 from honyomi import constants as c
 from honyomi.errors import HonyomiError
+from honyomi.ink import ink_mask
 from honyomi.spreads import Spread
+from honyomi.straighten import straighten
 from honyomi.workspace import Workspace
 
 
@@ -50,7 +52,7 @@ def _split(frame: Path, folder: Path) -> list[Path]:
         scaled = cv2.resize(
             part, None, fx=c.PAGE_SCALE, fy=c.PAGE_SCALE, interpolation=cv2.INTER_CUBIC
         )
-        paths.append(_write_image(folder / f"{frame.stem}_{side}.png", scaled))
+        paths.append(_write_image(folder / f"{frame.stem}_{side}.png", straighten(scaled)))
     return paths
 
 
@@ -64,8 +66,7 @@ def find_gutter(image: np.ndarray) -> int | None:
     scale = 1000 / image.shape[1]
     small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     left, top, width, height = _page_area(small)
-    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)[top : top + height, left : left + width]
-    ink = cv2.adaptiveThreshold(gray, 1, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 15, 12)
+    ink = ink_mask(small[top : top + height, left : left + width])
     # The crease is one long line; text columns are broken up by the gaps between characters.
     crease = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((height // 20, 1), np.uint8))
     ink[cv2.dilate(crease, np.ones((9, 5), np.uint8)) > 0] = 0

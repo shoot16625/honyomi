@@ -6,6 +6,7 @@ from pathlib import Path
 
 from honyomi.constants import ANALYSIS_FPS
 from honyomi.errors import HonyomiError
+from honyomi.ocr import run_ocr
 from honyomi.pages import extract_pages
 from honyomi.spreads import find_spreads, measure
 from honyomi.workspace import Workspace
@@ -26,6 +27,9 @@ def _parser() -> argparse.ArgumentParser:
     frames = commands.add_parser("frames", help="extract page images from a video")
     frames.add_argument("video", type=Path)
     frames.set_defaults(run=_frames)
+    ocr = commands.add_parser("ocr", help="transcribe the page images")
+    ocr.add_argument("video", type=Path)
+    ocr.set_defaults(run=_ocr)
     return parser
 
 
@@ -46,4 +50,11 @@ def _frames(args: argparse.Namespace) -> int:
     for number, spread in enumerate(spreads, 1):
         print(f"  {number:03d}  {spread.start:.1f}-{spread.end:.1f}s, using {spread.best:.1f}s")
     print(f"Check {ws.work}/contact_sheet_*.jpg for missing or repeated spreads")
+    return 0
+
+
+def _ocr(args: argparse.Namespace) -> int:
+    output = run_ocr(_workspace(args))
+    text = output.read_text(encoding="utf-8")
+    print(f"{text.count('## ')} pages, {text.count('[?] ')} doubtful lines in {output}")
     return 0
