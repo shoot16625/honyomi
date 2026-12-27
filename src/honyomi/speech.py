@@ -1,0 +1,52 @@
+"""Narrate the summary with Irodori-TTS and transcribe it back."""
+
+from pathlib import Path
+
+from honyomi import constants as c
+from honyomi.errors import HonyomiError
+from honyomi.process import run_tool
+from honyomi.workspace import Workspace
+
+
+def speak(ws: Workspace, voice: str, force: bool) -> bool:
+    """Write the audio. Return whether it could also be transcribed for checking."""
+    text = ws.summary_text.read_text(encoding="utf-8") if ws.summary_text.exists() else ""
+    if not text.strip():
+        raise HonyomiError(f"Write the narration script first: {ws.summary_text}")
+    if ws.summary_audio.exists() and not force:
+        raise HonyomiError(f"{ws.summary_audio} already exists. Use --force to replace it.")
+    ws.work.mkdir(parents=True, exist_ok=True)
+    wav = ws.work / "summary.wav"
+    run_tool(synthesis_command(text, voice, wav), ws.work / "synthesis.log")
+    encoded = ws.work / "summary.m4a"
+    encode = ["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "128k"]
+    run_tool([*encode, str(encoded)], ws.work / "encoding.log")
+    encoded.replace(ws.summary_audio)
+    heard = ws.work / "heard.txt"
+    heard.unlink(missing_ok=True)
+    try:
+        run_tool(transcription_command(wav, ws.work), ws.work / "transcription.log")
+    except HonyomiError:
+        return False
+    (ws.work / "summary.txt").replace(heard)
+    return True
+
+
+def synthesis_command(text: str, voice: str, output: Path) -> list[str]:
+    command = ["uv", "run", "--no-sync", "--directory", str(c.IRODORI_DIR), "python", "infer.py"]
+    command += [
+        "--hf-checkpoint",
+        c.IRODORI_MODEL,
+        "--model-device",
+        "mps",
+        "--codec-device",
+        "mps",
+    ]
+    command += ["--text", text, "--voice-caption", voice, "--style-caption", c.STYLE]
+    return [*command, "--seed", str(c.SEED), "--output-wav", str(output)]
+
+
+def transcription_command(audio: Path, folder: Path) -> list[str]:
+    command = ["uvx", "--python", "3.12", "--from", "mlx-whisper", "mlx_whisper"]
+    command += ["--model", c.WHISPER_MODEL, "--language", "ja", "--output-format", "txt"]
+    return [*command, "--output-dir", str(folder), str(audio)]

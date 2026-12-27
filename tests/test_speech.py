@@ -1,0 +1,102 @@
+from pathlib import Path
+
+import pytest
+
+from honyomi import speech
+from honyomi.cli import main
+from honyomi.constants import DEFAULT_VOICE
+from honyomi.errors import HonyomiError
+from honyomi.speech import synthesis_command
+from honyomi.workspace import Workspace
+
+
+class FakeTools:
+    """Stands in for the external tools: writes the file each one would write."""
+
+    def __init__(self, broken: str = ""):
+        self.broken = broken
+
+    def __call__(self, command: list[str], log: Path) -> None:
+        name = log.stem
+        if name == self.broken:
+            raise HonyomiError(f"{name} failed")
+        if name == "synthesis":
+            Path(command[command.index("--output-wav") + 1]).write_bytes(b"wav")
+        elif name == "encoding":
+            Path(command[-1]).write_bytes(b"new")
+        elif name == "transcription":
+            folder = Path(command[command.index("--output-dir") + 1])
+            (folder / "summary.txt").write_text("聞こえた文")
+
+
+@pytest.fixture
+def ws(tmp_path):
+    video = tmp_path / "book.mov"
+    video.touch()
+    workspace = Workspace(video)
+    workspace.root.mkdir()
+    workspace.summary_text.write_text("要約の原稿")
+    return workspace
+
+
+def option(command: list[str], name: str) -> str:
+    return command[command.index(name) + 1]
+
+
+def test_command_uses_mps_and_captions(tmp_path):
+    command = synthesis_command("本文", DEFAULT_VOICE, tmp_path / "out.wav")
+    assert option(command, "--model-device") == "mps"
+    assert option(command, "--codec-device") == "mps"
+    assert option(command, "--voice-caption") == DEFAULT_VOICE
+    assert option(command, "--text") == "本文"
+
+
+def test_speak_writes_audio_and_what_was_heard(ws, monkeypatch):
+    monkeypatch.setattr(speech, "run_tool", FakeTools())
+    assert main(["speak", str(ws.video)]) == 0
+    assert ws.summary_audio.read_bytes() == b"new"
+    assert (ws.work / "heard.txt").read_text() == "聞こえた文"
+    assert ws.summary_text.read_text() == "要約の原稿"
+
+
+def test_existing_audio_is_kept_without_force(ws, monkeypatch):
+    monkeypatch.setattr(speech, "run_tool", FakeTools())
+    ws.summary_audio.write_bytes(b"old")
+    assert main(["speak", str(ws.video)]) == 1
+    assert ws.summary_audio.read_bytes() == b"old"
+
+
+def test_force_replaces_the_audio(ws, monkeypatch):
+    monkeypatch.setattr(speech, "run_tool", FakeTools())
+    ws.summary_audio.write_bytes(b"old")
+    assert main(["speak", str(ws.video), "--force"]) == 0
+    assert ws.summary_audio.read_bytes() == b"new"
+
+
+@pytest.mark.parametrize("broken", ["synthesis", "encoding"])
+def test_a_failure_keeps_the_old_audio_even_with_force(ws, monkeypatch, broken):
+    monkeypatch.setattr(speech, "run_tool", FakeTools(broken))
+    ws.summary_audio.write_bytes(b"old")
+    assert main(["speak", str(ws.video), "--force"]) == 1
+    assert ws.summary_audio.read_bytes() == b"old"
+
+
+def test_audio_survives_when_only_the_check_fails(ws, monkeypatch, capsys):
+    monkeypatch.setattr(speech, "run_tool", FakeTools("transcription"))
+    assert main(["speak", str(ws.video)]) == 0
+    assert ws.summary_audio.read_bytes() == b"new"
+    assert "not checked" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text", ["", " \n"])
+def test_empty_script_is_an_error(ws, monkeypatch, text):
+    monkeypatch.setattr(speech, "run_tool", FakeTools())
+    ws.summary_text.write_text(text)
+    assert main(["speak", str(ws.video)]) == 1
+
+
+def test_missing_script_is_an_error(ws, monkeypatch, capsys):
+    monkeypatch.setattr(speech, "run_tool", FakeTools())
+    ws.summary_text.unlink()
+    assert main(["speak", str(ws.video)]) == 1
+    assert "summary.txt" in capsys.readouterr().err

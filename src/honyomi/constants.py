@@ -1,5 +1,7 @@
 """Tunable values and pinned versions."""
 
+from pathlib import Path
+
 ANALYSIS_FPS = 10
 ANALYSIS_SIZE = (1920, 1080)
 MOTION_SIZE = (480, 270)
@@ -16,3 +18,19 @@ PAGE_SCALE = 1.5
 SPREADS_PER_SHEET = 12
 
 LOW_CONFIDENCE = 0.85
+
+NDLOCR_REQUIREMENT = "ndlocr-lite==2.0.0"
+
+IRODORI_REPOSITORY = "https://github.com/Aratako/Irodori-TTS.git"
+IRODORI_COMMIT = "f3c7855777276a46fc8114034226fb2288b53424"
+IRODORI_DIR = Path.home() / "Library/Caches/honyomi/irodori-tts"
+IRODORI_MODEL = "Aratako/Irodori-TTS-v5-Small"
+WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo-q4"
+DOWNLOAD_NOTICE = (
+    "Setup downloads about 7 GB, including the 4.4 GB voice model. "
+    "To start, run: honyomi setup --yes"
+)
+
+DEFAULT_VOICE = "落ち着いた低めの声の中年男性。温かみのあるナレーター"
+STYLE = "落ち着いて、聞き取りやすく語りかけるように朗読する"
+SEED = 42

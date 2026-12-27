@@ -4,10 +4,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from honyomi.constants import ANALYSIS_FPS
+from honyomi.constants import ANALYSIS_FPS, DEFAULT_VOICE, DOWNLOAD_NOTICE
+from honyomi.environment import Problem, check, install
 from honyomi.errors import HonyomiError
 from honyomi.ocr import run_ocr
 from honyomi.pages import extract_pages
+from honyomi.speech import speak
 from honyomi.spreads import find_spreads, measure
 from honyomi.workspace import Workspace
 
@@ -30,6 +32,16 @@ def _parser() -> argparse.ArgumentParser:
     ocr = commands.add_parser("ocr", help="transcribe the page images")
     ocr.add_argument("video", type=Path)
     ocr.set_defaults(run=_ocr)
+    speech = commands.add_parser("speak", help="narrate summary.txt")
+    speech.add_argument("video", type=Path)
+    speech.add_argument("--voice", default=DEFAULT_VOICE, help="describe the voice, in Japanese")
+    speech.add_argument("--force", action="store_true", help="replace existing audio")
+    speech.set_defaults(run=_speak)
+    doctor = commands.add_parser("doctor", help="check the required tools and models")
+    doctor.set_defaults(run=_doctor)
+    setup = commands.add_parser("setup", help="install the required tools and models")
+    setup.add_argument("--yes", action="store_true", help="start the download")
+    setup.set_defaults(run=_setup)
     return parser
 
 
@@ -58,3 +70,33 @@ def _ocr(args: argparse.Namespace) -> int:
     text = output.read_text(encoding="utf-8")
     print(f"{text.count('## ')} pages, {text.count('[?] ')} doubtful lines in {output}")
     return 0
+
+
+def _speak(args: argparse.Namespace) -> int:
+    ws = _workspace(args)
+    transcribed = speak(ws, args.voice, args.force)
+    print(f"Audio: {ws.summary_audio}")
+    if transcribed:
+        print(f"Compare {ws.work / 'heard.txt'} with {ws.summary_text}")
+    else:
+        print(f"Readings were not checked. See {ws.work / 'transcription.log'}")
+    return 0
+
+
+def _doctor(args: argparse.Namespace) -> int:
+    return _report(check())
+
+
+def _setup(args: argparse.Namespace) -> int:
+    if not args.yes:
+        print(DOWNLOAD_NOTICE)
+        return 1
+    return _report(install())
+
+
+def _report(problems: list[Problem]) -> int:
+    for problem in problems:
+        print(f"Missing: {problem.name}. Fix: {problem.fix}")
+    if not problems:
+        print("Ready")
+    return 1 if problems else 0
