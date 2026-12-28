@@ -21,9 +21,10 @@ FRAMES_TO_KNOW_DESK = 3
 LEAST_PAPER = 0.25
 DEEPEST_SHADE = 0.4
 NEARLY_WHITE = 0.85
+STRONG_STROKE = 0.17
 STROKE_WIDTH = 1 / 60
 INK_BLACK = 0.2
-INK_GAMMA = 1.8
+INK_GAMMA = 2.2
 
 
 @dataclass(frozen=True)
@@ -95,13 +96,17 @@ def clean(image: np.ndarray, colors: Colors, page: np.ndarray) -> np.ndarray:
     paper = cv2.cvtColor(np.float32([[colors.paper]]).astype(np.uint8), cv2.COLOR_LAB2BGR)[0, 0]
     tint = paper / paper.max()
     even = np.minimum(image.astype(np.float32) / (light[..., None] * np.float32(tint)), 1)
-    lift = np.clip((even.min(axis=2, keepdims=True) - NEARLY_WHITE) / 0.08, 0, 1)
-    even += (1 - even) * lift
-    # Darken thin strokes on white only, so that flat colors and photos are not changed.
     gray = cv2.cvtColor(even, cv2.COLOR_BGR2GRAY)
     size = max(3, round(image.shape[1] * STROKE_WIDTH))
     around = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, np.ones((size, size), np.uint8))
-    stroke = np.clip((around - gray - 0.06) / 0.12, 0, 1) * np.clip((around - 0.8) / 0.1, 0, 1)
+    depth = around - gray
+    # Faint strokes beside strong ones are hairlines. Elsewhere they are the back of the page.
+    strong = cv2.dilate((depth > STRONG_STROKE).astype(np.float32), np.ones((size // 2,) * 2))
+    faintest = 0.09 - 0.045 * cv2.GaussianBlur(strong, (0, 0), 1.5)
+    # Darken thin strokes on white only, so that flat colors and photos are not changed.
+    stroke = np.clip((depth - faintest) / 0.09, 0, 1) * np.clip((around - 0.8) / 0.1, 0, 1)
+    lift = np.clip((even.min(axis=2, keepdims=True) - NEARLY_WHITE) / 0.08, 0, 1)
+    even += (1 - even) * lift * (1 - stroke[..., None])
     ink = np.clip((even - INK_BLACK) / (1 - INK_BLACK), 0, 1) ** INK_GAMMA
     mixed = even + (ink - even) * stroke[..., None]
     return np.round(mixed * 255).astype(np.uint8)

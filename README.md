@@ -56,8 +56,9 @@ languages only lightly.
 
 ## How it works
 
-1. Finds each spread in the video and picks its sharpest frame
-2. Splits the pages, straightens curved columns, and reads them with NDLOCR-Lite (Japanese) or the OCR
+1. Finds each spread in the video and merges the frames around its sharpest moment, which brings back
+   hairlines that one frame loses
+2. Splits the pages, straightens curved columns or levels curved lines, and reads them with NDLOCR-Lite (Japanese) or the OCR
    built into macOS (other languages)
 3. Your agent repairs what the OCR got wrong, and writes a summary meant for listening or corrects the full
    text for a reading

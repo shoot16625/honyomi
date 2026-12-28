@@ -148,6 +148,30 @@ def test_thin_gray_strokes_become_readable():
     assert cleaned(paper)[200:600, 301].mean() < 110
 
 
+def print_with_hairlines() -> np.ndarray:
+    """Characters with thick stems and hairline bars, as in Mincho type."""
+    paper = np.full((800, 700, 3), CREAM, np.uint8)
+    for y in range(100, 700, 40):
+        for x in range(100, 600, 40):
+            paper[y : y + 26, x : x + 4] = paper[y : y + 26, x + 20 : x + 24] = INK
+            paper[y + 12 : y + 14, x + 4 : x + 20] = (np.array(CREAM) * 0.87).astype(np.uint8)
+    return paper
+
+
+def test_hairlines_beside_thick_strokes_are_kept():
+    result = cleaned(print_with_hairlines())
+    assert result[112:114, 108:116].mean() < 215
+
+
+def test_print_showing_through_the_paper_disappears():
+    paper = print_with_hairlines()
+    behind = np.full((800, 700), 1.0, np.float32)
+    behind[720:760, 100:600:12] = 0.7
+    behind = cv2.GaussianBlur(behind, (0, 0), 4)[..., None]
+    result = cleaned((paper * behind).astype(np.uint8))
+    assert result[720:760, 100:600].min() > 235
+
+
 def test_pale_figures_keep_their_colors():
     paper = np.full((800, 700, 3), CREAM, np.uint8)
     tints = [(200, 235, 180), (180, 200, 235), (180, 180, 180)]
