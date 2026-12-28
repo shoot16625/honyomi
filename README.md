@@ -88,7 +88,10 @@ languages only lightly.
 | Kimi Code | `/plugins install https://github.com/shoot16625/honyomi` |
 | Antigravity | `agy plugin install https://github.com/shoot16625/honyomi` |
 | Pi | `pi install git:github.com/shoot16625/honyomi` |
-| Others | `npx skills add shoot16625/honyomi` |
+| OpenCode | `npx skills add shoot16625/honyomi -a opencode` |
+| Grok Build | `npx skills add shoot16625/honyomi -a grok` |
+| Hermes Agent | `npx skills add shoot16625/honyomi -a hermes-agent` |
+| Others (Amp, Cline, Goose, Kiro, Windsurf and more) | `npx skills add shoot16625/honyomi` |
 
 Only Claude Code has been tested so far. Reports about the others are welcome.
 
