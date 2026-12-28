@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces tests that are still waiting or running.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: macos-latest
