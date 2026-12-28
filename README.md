@@ -37,6 +37,9 @@ Made from [this video](https://github.com/shoot16625/honyomi/releases/download/v
 The video is computer-generated. The text is in the public domain, from
 [Aozora Bunko](https://www.aozora.gr.jp/cards/000081/card43754.html).
 
+If you like Honyomi, please [give it a star on GitHub](https://github.com/shoot16625/honyomi) ⭐. It helps
+other readers find it.
+
 ## Languages
 
 The book and the narration can be in different languages, so you can listen to an English book in
