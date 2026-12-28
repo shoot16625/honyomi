@@ -1,4 +1,12 @@
-from conftest import make_video, spread_image, uniform_text_image
+import cv2
+from conftest import (
+    CREAM,
+    INK,
+    horizontal_spread_image,
+    make_video,
+    spread_image,
+    uniform_text_image,
+)
 
 from honyomi.cli import main
 from honyomi.pages import find_gutter
@@ -16,6 +24,33 @@ def test_short_columns_beside_the_gutter_are_not_cut():
 
 def test_gutter_is_none_without_a_clear_gap():
     assert find_gutter(uniform_text_image()) is None
+
+
+def test_a_hand_on_the_gutter_does_not_hide_it():
+    image = horizontal_spread_image(gutter=2000)
+    assert abs(find_gutter(image, horizontal=True) - 2000) < 60
+
+
+def test_a_blank_page_is_split_at_the_crease():
+    image = horizontal_spread_image(gutter=2000, blank_left=True)
+    assert abs(find_gutter(image, horizontal=True) - 2000) < 60
+
+
+def test_side_notes_near_the_gutter_are_not_cut():
+    image = horizontal_spread_image(gutter=2000)
+    # The gap between the text and the notes is wider than the gap at the gutter.
+    image[150:1550, 1650:1890] = CREAM
+    cv2.line(image, (1700, 180), (1700, 1100), (150, 160, 165), 6)
+    for y in (300, 700, 1000, 1300):
+        for x in range(1840, 1960, 30):
+            cv2.rectangle(image, (x, y), (x + 20, y + 24), INK, 4)
+    assert abs(find_gutter(image, horizontal=True) - 2000) < 30
+
+
+def test_frames_of_a_small_video_are_enlarged(tmp_path):
+    video = make_video(tmp_path / "book.mp4", spreads=1)
+    assert main(["frames", str(video)]) == 0
+    assert cv2.imread(str(Workspace(video).frames / "001.jpg")).shape[:2] == (2160, 3840)
 
 
 def test_frames_writes_right_page_before_left(tmp_path):

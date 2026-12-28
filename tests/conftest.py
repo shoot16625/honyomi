@@ -24,6 +24,23 @@ def spread_image(gutter: int = 2150, seed: int = 0, short_columns: int = 0) -> n
     return image
 
 
+def horizontal_spread_image(gutter: int = 2000, blank_left: bool = False) -> np.ndarray:
+    """Two pages of horizontal lines, with a hand holding them open at the bottom."""
+    image = np.full((HEIGHT, WIDTH, 3), WOOD, np.uint8)
+    cv2.rectangle(image, (gutter - 1300, 60), (gutter + 1400, 2140), CREAM, -1)
+    cv2.line(image, (gutter, 60), (gutter, 2140), (110, 120, 120), 10)
+    for y in range(200, 1500, 60):
+        for x in range(120, 1200, 50):
+            if not blank_left:
+                cv2.rectangle(image, (gutter - x - 36, y), (gutter - x, y + 36), INK, 5)
+            cv2.rectangle(image, (gutter + x, y), (gutter + x + 36, y + 36), INK, 5)
+    for finger in range(-3, 4):
+        center = (gutter + finger * 60, 2100)
+        cv2.ellipse(image, center, (28, 330), 0, 0, 360, (150, 175, 215), -1)
+        cv2.ellipse(image, center, (28, 330), 0, 0, 360, (70, 90, 130), 6)
+    return image
+
+
 def uniform_text_image() -> np.ndarray:
     image = np.full((HEIGHT, WIDTH, 3), CREAM, np.uint8)
     for x in range(40, WIDTH, 80):

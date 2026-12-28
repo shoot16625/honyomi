@@ -19,6 +19,10 @@ SHORT_HOLD_SECONDS = 0.5
 LONG_SPREAD_RATIO = 2.5
 LONG_SPREAD_SECONDS = 10.0
 
+# Frames around the sharpest one that are merged into the image of a spread.
+MERGE_FPS = 10
+MERGE_SECONDS = 1.6
+
 PAGE_SCALE = 1.5
 PAGE_QUALITY = 92
 SPREADS_PER_SHEET = 12

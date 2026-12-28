@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -11,9 +12,14 @@ import numpy as np
 from honyomi import constants as c
 from honyomi.errors import HonyomiError
 from honyomi.ink import ink_mask
+from honyomi.level import level
 from honyomi.spreads import Spread
+from honyomi.stack import merge
 from honyomi.straighten import straighten
 from honyomi.workspace import Workspace
+
+# The part of the page height that a dark line must cover to be the crease.
+LEAST_CREASE = 0.6
 
 
 def extract_pages(
@@ -27,25 +33,45 @@ def extract_pages(
     def extract(numbered: tuple[int, Spread]) -> list[Path]:
         number, spread = numbered
         frame = ws.frames / f"{number:03d}.jpg"
-        _extract_frame(video, spread.best, frame)
+        _write_image(frame, _film_spread(video, spread))
         return _split(frame, ws.pages, horizontal)
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    # Merging holds many frames in memory, and OpenCV already uses every core.
+    with ThreadPoolExecutor(max_workers=2) as pool:
         pages = [page for group in pool.map(extract, enumerate(spreads, 1)) for page in group]
     _write_contact_sheets(spreads, ws)
     return pages
 
 
-def _extract_frame(video: Path, second: float, output: Path) -> None:
+def _film_spread(video: Path, spread: Spread) -> np.ndarray:
+    """Merge the frames around the sharpest moment of a spread."""
+    start = max(spread.start, spread.best - c.MERGE_SECONDS / 2)
+    end = min(spread.end, spread.best + c.MERGE_SECONDS / 2)
+    with tempfile.TemporaryDirectory(prefix="honyomi-") as folder:
+        best = _extract_frames(video, spread.best, 1, folder, "best")
+        if not best:
+            raise HonyomiError(f"Could not extract the frame at {spread.best:.1f}s")
+        count = int((end - start) * c.MERGE_FPS)
+        others = _extract_frames(video, start, count, folder, "other") if count else []
+        return merge([_read_image(path) for path in best + others], 0)
+
+
+def _extract_frames(video: Path, second: float, count: int, folder: str, name: str) -> list[Path]:
     command = ["ffmpeg", "-v", "error", "-y", "-ss", f"{second:.3f}", "-i", str(video)]
-    subprocess.run([*command, "-frames:v", "1", "-q:v", "2", str(output)], check=False)
-    if not output.exists():
-        raise HonyomiError(f"Could not extract the frame at {second:.1f}s")
+    if count > 1:
+        command += ["-vf", f"fps={c.MERGE_FPS}"]
+    command += ["-frames:v", str(count), str(Path(folder, f"{name}_%03d.bmp"))]
+    subprocess.run(command, check=False)
+    return sorted(Path(folder).glob(f"{name}_*.bmp"))
+
+
+def _read_image(path: Path) -> np.ndarray:
+    return cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
 
 
 def _split(frame: Path, folder: Path, horizontal: bool) -> list[Path]:
-    image = cv2.imdecode(np.fromfile(frame, np.uint8), cv2.IMREAD_COLOR)
-    gutter = find_gutter(image)
+    image = _read_image(frame)
+    gutter = find_gutter(image, horizontal)
     if gutter is None:
         parts = {"0F": image}
     elif horizontal:
@@ -57,8 +83,7 @@ def _split(frame: Path, folder: Path, horizontal: bool) -> list[Path]:
         scaled = cv2.resize(
             part, None, fx=c.PAGE_SCALE, fy=c.PAGE_SCALE, interpolation=cv2.INTER_CUBIC
         )
-        # Straightening works on vertical columns; the other OCR copes with sloping lines.
-        page = scaled if horizontal else straighten(scaled)
+        page = level(scaled) if horizontal else straighten(scaled)
         paths.append(_write_image(folder / f"{frame.stem}_{side}.jpg", page))
     return paths
 
@@ -68,7 +93,7 @@ def _write_image(path: Path, image: np.ndarray) -> Path:
     return path
 
 
-def find_gutter(image: np.ndarray) -> int | None:
+def find_gutter(image: np.ndarray, horizontal: bool = False) -> int | None:
     """Return the x position between the two pages, or None when it is unclear."""
     scale = 1000 / image.shape[1]
     small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
@@ -78,9 +103,20 @@ def find_gutter(image: np.ndarray) -> int | None:
     crease = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((height // 20, 1), np.uint8))
     ink[cv2.dilate(crease, np.ones((9, 5), np.uint8)) > 0] = 0
     # Use the full text height, so that short columns beside the gutter still count as text.
-    density = ink[int(height * 0.05) : int(height * 0.95)].mean(axis=0)
-    empty = density < 0.015
+    # Horizontal lines reach the gutter at any height, so there the hand can be left out.
+    rows = slice(int(height * 0.05), int(height * (0.75 if horizontal else 0.95)))
+    density = ink[rows].mean(axis=0)
     start, stop = int(width * 0.3), int(width * 0.7)
+    if horizontal:
+        # Side notes and blank pages leave gaps of their own, so trust the crease first.
+        length = cv2.dilate(crease, np.ones((1, 7), np.uint8))[rows].mean(axis=0)
+        length[cv2.blur(density[None], (17, 1))[0] > 0.03] = 0
+        longest = length[start:stop].max()
+        if longest > LEAST_CREASE:
+            return round(
+                (left + start + np.flatnonzero(length[start:stop] == longest).mean()) / scale
+            )
+    empty = density < 0.015
     bands = _runs(empty[start:stop])
     if not bands:
         return None
@@ -120,8 +156,7 @@ def _write_contact_sheets(spreads: list[Spread], ws: Workspace) -> None:
 
 
 def _thumbnail(frame: Path, number: int, spread: Spread) -> np.ndarray:
-    image = cv2.imdecode(np.fromfile(frame, np.uint8), cv2.IMREAD_COLOR)
-    image = cv2.resize(image, (640, 360), interpolation=cv2.INTER_AREA)
+    image = cv2.resize(_read_image(frame), (640, 360), interpolation=cv2.INTER_AREA)
     cv2.rectangle(image, (0, 0), (230, 34), (0, 0, 0), -1)
     label = f"#{number}  {spread.best:.1f}s"
     cv2.putText(image, label, (8, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
