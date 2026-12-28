@@ -24,6 +24,12 @@ PAGE_QUALITY = 92
 SPREADS_PER_SHEET = 12
 
 LOW_CONFIDENCE = 0.85
+DOUBT_MARK = "[?]"
+MISSING_RESULT = "(OCR result missing)"
+NO_TEXT = "(no text recognized)"
+
+SCAN_QUALITY = 80
+SCAN_PAGE_HEIGHT = 595  # A5, in points
 
 NDLOCR_REQUIREMENT = "ndlocr-lite==2.0.0"
 

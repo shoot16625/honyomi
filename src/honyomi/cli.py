@@ -4,11 +4,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from honyomi.constants import ANALYSIS_FPS, DOWNLOAD_NOTICE, NARRATION_LANGUAGES
+from honyomi.constants import ANALYSIS_FPS, DOUBT_MARK, DOWNLOAD_NOTICE, NARRATION_LANGUAGES
 from honyomi.environment import Problem, check, install
 from honyomi.errors import HonyomiError
 from honyomi.ocr import run_ocr
 from honyomi.pages import extract_pages
+from honyomi.reading import write_draft
+from honyomi.scan import write_scan
 from honyomi.speech import speak
 from honyomi.spreads import Spread, describe_doubts, find_spreads, measure
 from honyomi.workspace import Workspace
@@ -46,8 +48,17 @@ def _parser() -> argparse.ArgumentParser:
     ocr.add_argument("video", type=Path)
     ocr.add_argument("--language", default="ja", help="language of the book, such as en or fr-FR")
     ocr.set_defaults(run=_ocr)
-    speech = commands.add_parser("speak", help="narrate summary.txt")
+    draft = commands.add_parser("draft", help="turn the transcript into a script for a reading")
+    draft.add_argument("video", type=Path)
+    draft.add_argument("--force", action="store_true", help="replace an existing reading.txt")
+    draft.set_defaults(run=_draft)
+    pdf = commands.add_parser("pdf", help="make a PDF from the page images")
+    pdf.add_argument("video", type=Path)
+    pdf.add_argument("--force", action="store_true", help="replace an existing PDF")
+    pdf.set_defaults(run=_pdf)
+    speech = commands.add_parser("speak", help="narrate summary.txt or reading.txt")
     speech.add_argument("video", type=Path)
+    speech.add_argument("--reading", action="store_true", help="narrate reading.txt instead")
     speech.add_argument("--voice", help="a description for Japanese, or a Kokoro voice name")
     _add_narration_language(speech)
     speech.add_argument("--force", action="store_true", help="replace existing audio")
@@ -99,12 +110,28 @@ def _ocr(args: argparse.Namespace) -> int:
     return 0
 
 
+def _draft(args: argparse.Namespace) -> int:
+    ws = _workspace(args)
+    text = write_draft(ws, args.force)
+    print(f"{len(text)} characters, {text.count(DOUBT_MARK)} doubtful lines in {ws.reading.text}")
+    return 0
+
+
+def _pdf(args: argparse.Namespace) -> int:
+    ws = _workspace(args)
+    count, searchable = write_scan(ws, args.force)
+    note = "" if searchable else ", not searchable because honyomi ocr has not been run"
+    print(f"{count} pages in {ws.scan}{note}")
+    return 0
+
+
 def _speak(args: argparse.Namespace) -> int:
     ws = _workspace(args)
-    transcribed = speak(ws, args.language, args.voice, args.force)
-    print(f"Audio: {ws.summary_audio}")
+    narration = ws.reading if args.reading else ws.summary
+    transcribed = speak(ws, narration, args.language, args.voice, args.force)
+    print(f"Audio: {narration.audio}")
     if transcribed:
-        print(f"Compare {ws.work / 'heard.txt'} with {ws.summary_text}")
+        print(f"Compare {narration.heard} with {narration.text}")
     else:
         print(f"Readings were not checked. See {ws.work / 'transcription.log'}")
     return 0

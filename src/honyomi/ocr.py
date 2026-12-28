@@ -58,11 +58,13 @@ def combine(ocr_dir: Path, pages: list[Path]) -> str:
 
 def _page_text(result: Path) -> str:
     if not result.exists():
-        return "(OCR result missing)"
+        return c.MISSING_RESULT
     contents = json.loads(result.read_text(encoding="utf-8"))["contents"]
     lines = [line for block in contents for line in block if line["text"].strip()]
-    return "\n".join(_marked(line) for line in lines) or "(no text recognized)"
+    return "\n".join(_marked(line) for line in lines) or c.NO_TEXT
 
 
 def _marked(line: dict) -> str:
-    return line["text"] if line["confidence"] >= c.LOW_CONFIDENCE else f"[?] {line['text']}"
+    return (
+        line["text"] if line["confidence"] >= c.LOW_CONFIDENCE else f"{c.DOUBT_MARK} {line['text']}"
+    )

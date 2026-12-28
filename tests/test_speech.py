@@ -33,7 +33,7 @@ class FakeTools:
             Path(command[-1]).write_bytes(b"new")
         elif name == "transcription":
             folder = Path(command[command.index("--output-dir") + 1])
-            (folder / "summary.txt").write_text("聞こえた文")
+            (folder / f"{Path(command[-1]).stem}.txt").write_text("聞こえた文")
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def ws(tmp_path):
     video.touch()
     workspace = Workspace(video)
     workspace.root.mkdir()
-    workspace.summary_text.write_text("要約の原稿")
+    workspace.summary.text.write_text("要約の原稿")
     return workspace
 
 
@@ -61,51 +61,51 @@ def test_command_uses_mps_and_captions(tmp_path):
 def test_speak_writes_audio_and_what_was_heard(ws, monkeypatch):
     monkeypatch.setattr(speech, "run_tool", FakeTools())
     assert main(["speak", str(ws.video)]) == 0
-    assert ws.summary_audio.read_bytes() == b"new"
-    assert (ws.work / "heard.txt").read_text() == "聞こえた文"
-    assert ws.summary_text.read_text() == "要約の原稿"
+    assert ws.summary.audio.read_bytes() == b"new"
+    assert (ws.summary.heard).read_text() == "聞こえた文"
+    assert ws.summary.text.read_text() == "要約の原稿"
 
 
 def test_existing_audio_is_kept_without_force(ws, monkeypatch):
     monkeypatch.setattr(speech, "run_tool", FakeTools())
-    ws.summary_audio.write_bytes(b"old")
+    ws.summary.audio.write_bytes(b"old")
     assert main(["speak", str(ws.video)]) == 1
-    assert ws.summary_audio.read_bytes() == b"old"
+    assert ws.summary.audio.read_bytes() == b"old"
 
 
 def test_force_replaces_the_audio(ws, monkeypatch):
     monkeypatch.setattr(speech, "run_tool", FakeTools())
-    ws.summary_audio.write_bytes(b"old")
+    ws.summary.audio.write_bytes(b"old")
     assert main(["speak", str(ws.video), "--force"]) == 0
-    assert ws.summary_audio.read_bytes() == b"new"
+    assert ws.summary.audio.read_bytes() == b"new"
 
 
 @pytest.mark.parametrize("broken", ["synthesis", "encoding"])
 def test_a_failure_keeps_the_old_audio_even_with_force(ws, monkeypatch, broken):
     monkeypatch.setattr(speech, "run_tool", FakeTools(broken))
-    ws.summary_audio.write_bytes(b"old")
+    ws.summary.audio.write_bytes(b"old")
     assert main(["speak", str(ws.video), "--force"]) == 1
-    assert ws.summary_audio.read_bytes() == b"old"
+    assert ws.summary.audio.read_bytes() == b"old"
 
 
 @pytest.mark.parametrize("tools", [{"broken": "transcription"}, {"silent": "transcription"}])
 def test_audio_survives_when_only_the_check_fails(ws, monkeypatch, capsys, tools):
     monkeypatch.setattr(speech, "run_tool", FakeTools(**tools))
     assert main(["speak", str(ws.video)]) == 0
-    assert ws.summary_audio.read_bytes() == b"new"
+    assert ws.summary.audio.read_bytes() == b"new"
     assert "not checked" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("text", ["", " \n"])
 def test_empty_script_is_an_error(ws, monkeypatch, text):
     monkeypatch.setattr(speech, "run_tool", FakeTools())
-    ws.summary_text.write_text(text)
+    ws.summary.text.write_text(text)
     assert main(["speak", str(ws.video)]) == 1
 
 
 def test_missing_script_is_an_error(ws, monkeypatch, capsys):
     monkeypatch.setattr(speech, "run_tool", FakeTools())
-    ws.summary_text.unlink()
+    ws.summary.text.unlink()
     assert main(["speak", str(ws.video)]) == 1
     assert "summary.txt" in capsys.readouterr().err
 
@@ -123,3 +123,23 @@ def test_a_voice_can_be_chosen(ws, monkeypatch):
     monkeypatch.setattr(speech, "run_tool", tools)
     main(["speak", str(ws.video), "--language", "en", "--voice", "am_michael"])
     assert "am_michael" in tools.commands["synthesis"]
+
+
+def test_a_reading_is_kept_apart_from_the_summary(ws, monkeypatch):
+    tools = FakeTools()
+    monkeypatch.setattr(speech, "run_tool", tools)
+    ws.summary.audio.write_bytes(b"old")
+    ws.reading.text.write_text("本文の全文")
+    assert main(["speak", str(ws.video), "--reading"]) == 0
+    assert option(tools.commands["synthesis"], "--text") == "本文の全文"
+    assert ws.reading.audio.name == "reading.m4a"
+    assert ws.reading.audio.read_bytes() == b"new"
+    assert ws.reading.heard.exists()
+    assert ws.summary.audio.read_bytes() == b"old"
+
+
+def test_a_script_with_doubtful_lines_is_not_narrated(ws, monkeypatch, capsys):
+    monkeypatch.setattr(speech, "run_tool", FakeTools())
+    ws.reading.text.write_text("本文\n[?] 崩れた行")
+    assert main(["speak", str(ws.video), "--reading"]) == 1
+    assert "[?]" in capsys.readouterr().err

@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import cv2
+import numpy as np
 import Vision
 from Foundation import NSURL
 
@@ -28,8 +30,21 @@ def recognize_page(image: Path, language: str) -> list[dict]:
     succeeded, error = handler.performRequests_error_([request], None)
     if not succeeded:
         raise HonyomiError(f"Could not read {image.name}: {error}")
-    best = [observation.topCandidates_(1)[0] for observation in request.results()]
-    return [{"text": str(line.string()), "confidence": float(line.confidence())} for line in best]
+    height, width = cv2.imdecode(np.fromfile(image, np.uint8), cv2.IMREAD_GRAYSCALE).shape
+    return [_line(observation, width, height) for observation in request.results()]
+
+
+def _line(observation: Vision.VNRecognizedTextObservation, width: int, height: int) -> dict:
+    best, box = observation.topCandidates_(1)[0], observation.boundingBox()
+    left, right = box.origin.x * width, (box.origin.x + box.size.width) * width
+    # Vision measures from the bottom of the image.
+    top, bottom = (1 - box.origin.y - box.size.height) * height, (1 - box.origin.y) * height
+    return {
+        "text": str(best.string()),
+        "confidence": float(best.confidence()),
+        "boundingBox": [[left, top], [left, bottom], [right, top], [right, bottom]],
+        "isVertical": "false",
+    }
 
 
 def _request() -> Vision.VNRecognizeTextRequest:

@@ -5,6 +5,15 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
+class Narration:
+    """A script, its audio, and what speech recognition heard in it."""
+
+    text: Path
+    audio: Path
+    heard: Path
+
+
+@dataclass(frozen=True)
 class Workspace:
     video: Path
 
@@ -33,9 +42,20 @@ class Workspace:
         return self.work / "text.md"
 
     @property
-    def summary_text(self) -> Path:
-        return self.root / "summary.txt"
+    def summary(self) -> Narration:
+        return self._narration("summary")
 
     @property
-    def summary_audio(self) -> Path:
-        return self.root / "summary.m4a"
+    def reading(self) -> Narration:
+        return self._narration("reading")
+
+    @property
+    def scan(self) -> Path:
+        return self.root / "scan.pdf"
+
+    def _narration(self, name: str) -> Narration:
+        return Narration(
+            text=self.root / f"{name}.txt",
+            audio=self.root / f"{name}.m4a",
+            heard=self.work / f"{name}_heard.txt",
+        )

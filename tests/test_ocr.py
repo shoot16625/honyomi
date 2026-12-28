@@ -84,3 +84,15 @@ def test_foreign_books_use_the_ocr_built_into_macos(ws):
 def test_unknown_book_language_is_an_error(ws, capsys):
     assert main(["ocr", str(ws.video), "--language", "xx"]) == 1
     assert "en-US" in capsys.readouterr().err
+
+
+def test_foreign_lines_keep_their_place_on_the_page(ws):
+    page = np.full((400, 1400, 3), 255, np.uint8)
+    cv2.putText(page, "Harbor", (700, 300), cv2.FONT_HERSHEY_DUPLEX, 3, (0, 0, 0), 5)
+    (ws.pages / "001_1R.jpg").write_bytes(cv2.imencode(".jpg", page)[1].tobytes())
+    main(["ocr", str(ws.video), "--language", "en"])
+    line = json.loads((ws.ocr / "001_1R.json").read_text())["contents"][0][0]
+    xs, ys = zip(*line["boundingBox"], strict=True)
+    assert abs(min(xs) - 700) < 40
+    assert abs(max(ys) - 300) < 40
+    assert line["isVertical"] == "false"

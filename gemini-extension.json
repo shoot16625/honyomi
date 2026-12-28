@@ -1,6 +1,6 @@
 {
   "name": "honyomi",
-  "version": "0.1.0",
-  "description": "Turn a video of flipping through a book into a narrated summary",
+  "version": "0.2.0",
+  "description": "Turn a video of flipping through a book into a narrated summary, a full reading, or a searchable PDF",
   "contextFileName": "GEMINI.md"
 }

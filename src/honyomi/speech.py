@@ -1,4 +1,4 @@
-"""Narrate the summary and transcribe it back.
+"""Narrate a script and transcribe it back.
 
 Irodori-TTS speaks Japanese; Kokoro speaks the other languages.
 """
@@ -8,29 +8,33 @@ from pathlib import Path
 from honyomi import constants as c
 from honyomi.errors import HonyomiError
 from honyomi.process import run_tool
-from honyomi.workspace import Workspace
+from honyomi.workspace import Narration, Workspace
 
 
-def speak(ws: Workspace, language: str, voice: str | None, force: bool) -> bool:
+def speak(
+    ws: Workspace, narration: Narration, language: str, voice: str | None, force: bool
+) -> bool:
     """Write the audio. Return whether it could also be transcribed for checking."""
-    text = ws.summary_text.read_text(encoding="utf-8") if ws.summary_text.exists() else ""
+    text = narration.text.read_text(encoding="utf-8") if narration.text.exists() else ""
     if not text.strip():
-        raise HonyomiError(f"Write the narration script first: {ws.summary_text}")
-    if ws.summary_audio.exists() and not force:
-        raise HonyomiError(f"{ws.summary_audio} already exists. Use --force to replace it.")
+        raise HonyomiError(f"Write the narration script first: {narration.text}")
+    if c.DOUBT_MARK in text:
+        raise HonyomiError(f"Resolve every {c.DOUBT_MARK} in {narration.text} first.")
+    if narration.audio.exists() and not force:
+        raise HonyomiError(f"{narration.audio} already exists. Use --force to replace it.")
     ws.work.mkdir(parents=True, exist_ok=True)
-    wav = ws.work / "summary.wav"
+    wav = ws.work / f"{narration.audio.stem}.wav"
     if language == "ja":
         command = synthesis_command(text, voice or c.DEFAULT_VOICE, wav)
     else:
-        command = kokoro_command(ws.summary_text, voice or c.KOKORO_VOICES[language], wav)
+        command = kokoro_command(narration.text, voice or c.KOKORO_VOICES[language], wav)
     run_tool(command, ws.work / "synthesis.log")
-    encoded = ws.work / "summary.m4a"
+    encoded = ws.work / narration.audio.name
     encode = ["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "128k"]
     run_tool([*encode, str(encoded)], ws.work / "encoding.log")
-    encoded.replace(ws.summary_audio)
+    encoded.replace(narration.audio)
     try:
-        transcribe(wav, ws.work / "heard.txt", ws.work / "transcription.log", language)
+        transcribe(wav, narration.heard, ws.work / "transcription.log", language)
     except HonyomiError:
         return False
     return True

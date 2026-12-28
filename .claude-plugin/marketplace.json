@@ -8,7 +8,7 @@
     {
       "name": "honyomi",
       "source": "./",
-      "description": "Turn a video of flipping through a book into a narrated summary"
+      "description": "Turn a video of flipping through a book into a narrated summary, a full reading, or a searchable PDF"
     }
   ]
 }

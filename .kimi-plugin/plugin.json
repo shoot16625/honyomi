@@ -1,7 +1,7 @@
 {
   "name": "honyomi",
-  "version": "0.1.0",
-  "description": "Turn a video of flipping through a book into a narrated summary",
+  "version": "0.2.0",
+  "description": "Turn a video of flipping through a book into a narrated summary, a full reading, or a searchable PDF",
   "author": {
     "name": "uchidash"
   },
@@ -11,12 +11,13 @@
     "ocr",
     "text-to-speech",
     "japanese",
-    "summary"
+    "summary",
+    "pdf"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Honyomi",
-    "shortDescription": "Listen to a summary of a book you filmed",
+    "shortDescription": "Listen to a book you filmed, or scan it to PDF",
     "developerName": "uchidash",
     "capabilities": [
       "Read",

@@ -1,6 +1,13 @@
-# Honyomi
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="Honyomi" width="360">
+  </picture>
+</h1>
 
-Film yourself flipping through a book, and listen to a summary of it.
+Film yourself flipping through a book, and listen to it. You can also turn it into a searchable PDF.
+
+![A book being flipped through](assets/demo.gif)
 
 Honyomi (本読み, "book reading") is a plugin for AI coding agents such as
 [Claude Code](https://claude.com/claude-code) and Codex. It works on the subscription you already have,
@@ -10,7 +17,25 @@ without a separate API key.
 Summarize the book in ~/Downloads/book.mov as audio.
 ```
 
-You get `summary.m4a` and its script, `summary.txt`, in `book_honyomi/` next to the video.
+Honyomi makes what you ask for, in `book_honyomi/` next to the video:
+
+| Ask for | You get |
+|---|---|
+| A summary | `summary.m4a`, and its script `summary.txt` |
+| A reading of every word | `reading.m4a`, and its script `reading.txt` |
+| A PDF | `scan.pdf`, with cleaned pages and text you can search |
+
+### Listen to a sample
+
+Made from [this video](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/demo.mp4) of
+*The Restaurant of Many Orders* by Kenji Miyazawa, in Japanese:
+
+- [Summary](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/summary.m4a) (2:25)
+- [Reading](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/reading.m4a) (READING_LENGTH)
+- [PDF](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/scan.pdf)
+
+The video is computer-generated. The text is in the public domain, from
+[Aozora Bunko](https://www.aozora.gr.jp/cards/000081/card43754.html).
 
 ## Languages
 
@@ -22,6 +47,8 @@ Japanese.
 | Books | Japanese, plus about 30 languages that macOS can read, including English, French, German, Spanish, Italian, Portuguese, Chinese, and Korean |
 | Narration | Japanese, English, Spanish, French, Italian, Portuguese |
 
+A reading is always in the book's own language.
+
 Japanese has been tested on a real book. English has been tested on generated pages, and the other
 languages only lightly.
 
@@ -30,7 +57,8 @@ languages only lightly.
 1. Finds each spread in the video and picks its sharpest frame
 2. Splits the pages, straightens curved columns, and reads them with NDLOCR-Lite (Japanese) or the OCR
    built into macOS (other languages)
-3. Your agent repairs what the OCR got wrong and writes a summary meant for listening
+3. Your agent repairs what the OCR got wrong, and writes a summary meant for listening or corrects the full
+   text for a reading
 4. Irodori-TTS (Japanese) or Kokoro (other languages) narrates it, and speech recognition helps catch
    misread words
 
@@ -74,9 +102,11 @@ claude plugin update honyomi@honyomi
 
 ## Usage
 
-Ask for a summary of your video in your own words. In Claude Code you can also run
+Say what you want in your own words. In Claude Code you can also run
 `/honyomi:honyomi ~/Downloads/book.mov`. You can ask for:
 
+- **A reading:** "Read this book aloud, word for word."
+- **A PDF:** "Scan this book into a PDF."
 - **Another language:** "Summarize this English book in Japanese."
 - **Another length:** "Keep it under three minutes."
 - **Another voice:** "Use a soft, calm woman's voice."
@@ -94,14 +124,16 @@ Ask for a summary of your video in your own words. In Claude Code you can also r
 - Tested on a short video so far, not on a whole book. Long books use more of your subscription.
 - Vertically typeset Chinese may not be read well.
 - Figures and maps are not described unless the agent looks at the page.
-- It is a summary, and it can contain mistakes. Check the book before relying on a detail.
+- Summaries and readings can contain mistakes. Check the book before relying on a detail.
+- A reading takes about a minute of audio per page, so film a long book one chapter at a time.
+- Fingers on the page stay visible in the PDF, and its searchable text can contain OCR mistakes.
 
 ## Privacy and copyright
 
-OCR, speech synthesis, and speech recognition run on your Mac. The book's text and some page images
-are sent to your agent's provider to write the summary.
+OCR, speech synthesis, speech recognition, and PDF creation run on your Mac. The book's text and some page images
+are sent to your agent's provider to write or correct the script.
 
-Honyomi is for private use with books you own. Do not share the audio, scripts, or page images of
+Honyomi is for private use with books you own. Do not share the audio, scripts, PDFs, or page images of
 copyrighted books. Do not use it to imitate a real person's voice.
 
 Irodori-TTS adds an inaudible watermark that marks Japanese narration as AI-generated, when its
@@ -130,6 +162,8 @@ Honyomi downloads these when they are needed. They are not included in this repo
   [ethical restrictions](https://huggingface.co/Aratako/Irodori-TTS-v5-Small#ethical-restrictions).
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad: Apache 2.0, run with
   [kokoro-mlx](https://github.com/gabrimatic/kokoro-mlx): MIT.
+- [Outfit](https://github.com/Outfitio/Outfit-Fonts), the typeface in the logo: OFL 1.1. Only its outlines
+  are included.
 - [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) by OpenAI: MIT. Honyomi
   uses a [version converted for MLX](https://huggingface.co/mlx-community/whisper-large-v3-turbo-q4),
   whose page names no license.
