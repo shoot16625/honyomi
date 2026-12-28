@@ -1,0 +1,35 @@
+name: Sample page
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, assets/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # The samples stay in the release, so that installing the plugin does not download them.
+      - run: gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" --dir site
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: cp assets/logo.svg assets/icon.svg site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment

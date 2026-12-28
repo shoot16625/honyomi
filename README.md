@@ -24,12 +24,14 @@ Honyomi makes what you ask for, in `book_honyomi/` next to the video:
 
 ### Listen to a sample
 
-Made from [this video](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/demo.mp4) of
+**[▶ Play the samples in your browser](https://shoot16625.github.io/honyomi/)**
+
+They were made from [a 30-second video](https://shoot16625.github.io/honyomi/#video) of
 *The Restaurant of Many Orders* by Kenji Miyazawa, in Japanese:
 
-- [Summary](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/summary.m4a) (2:25)
-- [Reading](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/reading.m4a) (18:04)
-- [PDF](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/scan.pdf)
+- [Summary](https://shoot16625.github.io/honyomi/#summary) (2:25)
+- [Full reading](https://shoot16625.github.io/honyomi/#reading) (18:04)
+- [PDF](https://shoot16625.github.io/honyomi/scan.pdf)
 
 The video is computer-generated. The text is in the public domain, from
 [Aozora Bunko](https://www.aozora.gr.jp/cards/000081/card43754.html).
