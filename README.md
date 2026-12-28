@@ -1,8 +1,5 @@
 <h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo-light.svg" alt="Honyomi" width="360">
-  </picture>
+  <img src="assets/logo.svg" alt="Honyomi" width="360">
 </h1>
 
 Film yourself flipping through a book, and listen to it. You can also turn it into a searchable PDF.
