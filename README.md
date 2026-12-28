@@ -31,7 +31,7 @@ Made from [this video](https://github.com/shoot16625/honyomi/releases/download/v
 *The Restaurant of Many Orders* by Kenji Miyazawa, in Japanese:
 
 - [Summary](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/summary.m4a) (2:25)
-- [Reading](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/reading.m4a) (18:05)
+- [Reading](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/reading.m4a) (18:04)
 - [PDF](https://github.com/shoot16625/honyomi/releases/download/v0.2.0/scan.pdf)
 
 The video is computer-generated. The text is in the public domain, from
