@@ -7,7 +7,9 @@ import pytest
 
 from honyomi import ocr
 from honyomi.cli import main
+from honyomi.errors import HonyomiError
 from honyomi.ocr import combine
+from honyomi.vision import resolve_language
 from honyomi.workspace import Workspace
 
 
@@ -96,3 +98,15 @@ def test_foreign_lines_keep_their_place_on_the_page(ws):
     assert abs(min(xs) - 700) < 40
     assert abs(max(ys) - 300) < 40
     assert line["isVertical"] == "false"
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"), [("en-GB", "en-US"), ("fr", "fr-FR"), ("zh-Hant", "zh-Hant")]
+)
+def test_regional_codes_fall_back_to_the_language(code, expected):
+    assert resolve_language(code) == expected
+
+
+def test_an_unknown_kind_of_chinese_is_not_guessed():
+    with pytest.raises(HonyomiError):
+        resolve_language("zh-XX")

@@ -3,6 +3,8 @@
 Irodori-TTS speaks Japanese; Kokoro speaks the other languages.
 """
 
+import re
+import textwrap
 from pathlib import Path
 
 from honyomi import constants as c
@@ -27,7 +29,9 @@ def speak(
     if language == "ja":
         command = synthesis_command(text, voice or c.DEFAULT_VOICE, wav)
     else:
-        command = kokoro_command(narration.text, voice or c.KOKORO_VOICES[language], wav)
+        pieces = ws.work / f"{narration.audio.stem}_pieces.txt"
+        pieces.write_text("\n".join(split_text(text)), encoding="utf-8")
+        command = kokoro_command(pieces, voice or c.KOKORO_VOICES[language], wav)
     run_tool(command, ws.work / "synthesis.log")
     encoded = ws.work / narration.audio.name
     encode = ["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "128k"]
@@ -38,6 +42,21 @@ def speak(
     except HonyomiError:
         return False
     return True
+
+
+def split_text(text: str) -> list[str]:
+    """Split into pieces for Kokoro at paragraphs, then sentences, then wherever there is room."""
+    pieces = []
+    for paragraph in filter(None, map(str.strip, text.splitlines())):
+        piece = ""
+        for sentence in re.split(r"(?<=[.!?…])\s+|(?<=[.!?…][\"'”’»)])\s+", paragraph):
+            for part in textwrap.wrap(sentence, c.KOKORO_LONGEST_PIECE, break_on_hyphens=False):
+                if piece and len(piece) + 1 + len(part) > c.KOKORO_LONGEST_PIECE:
+                    pieces.append(piece)
+                    piece = ""
+                piece = f"{piece} {part}".strip()
+        pieces.append(piece)
+    return pieces
 
 
 def transcribe(audio: Path, output: Path, log: Path, language: str = "ja") -> None:
@@ -66,10 +85,11 @@ def synthesis_command(text: str, voice: str, output: Path) -> list[str]:
 
 
 def kokoro_command(text_file: Path, voice: str, output: Path) -> list[str]:
-    package, torch = c.KOKORO_REQUIREMENTS
     script = Path(__file__).with_name("kokoro_script.py")
-    command = ["uvx", "--python", "3.12", "--from", package, "--with", torch, "python"]
-    return [*command, str(script), str(text_file), voice, str(output)]
+    command = ["uvx", "--python", "3.12", "--from", c.KOKORO_REQUIREMENT]
+    for extra in c.KOKORO_EXTRAS:
+        command += ["--with", extra]
+    return [*command, "python", str(script), str(text_file), voice, str(output)]
 
 
 def transcription_command(audio: Path, folder: Path, language: str) -> list[str]:

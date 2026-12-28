@@ -68,3 +68,11 @@ def test_horizontal_books_are_read_from_the_left_page(tmp_path):
     assert main(["frames", str(video), "--horizontal"]) == 0
     pages = sorted(Workspace(video).pages.iterdir())
     assert [page.name for page in pages] == ["001_1L.jpg", "001_2R.jpg"]
+
+
+def test_missing_ffmpeg_is_explained(tmp_path, monkeypatch, capsys):
+    video = tmp_path / "book.mp4"
+    video.touch()
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert main(["frames", str(video)]) == 1
+    assert "ffmpeg is not installed" in capsys.readouterr().err

@@ -13,10 +13,14 @@ from honyomi.errors import HonyomiError
 def resolve_language(language: str) -> str:
     """Turn "en" or "en-US" into a language that macOS can read."""
     supported = list(_request().supportedRecognitionLanguagesAndReturnError_(None)[0])
-    wanted = language.lower()
+    wanted, base = language.lower(), language.split("-")[0].lower()
     for candidate in supported:
         if wanted in (candidate.lower(), candidate.split("-")[0].lower()):
             return candidate
+    same = [candidate for candidate in supported if candidate.split("-")[0].lower() == base]
+    # Several candidates mean different scripts, as in Chinese.
+    if len(same) == 1:
+        return same[0]
     raise HonyomiError(f"Cannot read {language!r}. Choose from: {' '.join(supported)}")
 
 

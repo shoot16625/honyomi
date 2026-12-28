@@ -21,9 +21,30 @@ def test_western_words_are_joined_with_spaces_or_at_hyphens():
     assert draft(text) == "The harbor town had three clocks.\n"
 
 
-def test_page_numbers_are_dropped_only_at_the_page_edges():
+def test_page_numbers_are_dropped():
     text = "## 001_1R\n\n12\n春\n1999\n夏。\n\n## 001_2L\n\n秋。\n13\n"
     assert draft(text) == "春1999夏。\n秋。\n"
+
+
+def test_page_numbers_on_unsplit_spreads_are_dropped():
+    assert draft("## 001_0F\n\n春。\n12\n\n## 002_0F\n\n秋。\n14\n") == "春。\n秋。\n"
+
+
+def test_other_numbers_at_the_page_edges_are_kept():
+    text = "## 001_1L\n\n3\nHe was born in\n1984\n\n## 001_2R\n\nand grew up.\n45\n"
+    assert draft(text + "\n## 002_1L\n\nThe end.\n46\n") == (
+        "3 He was born in 1984 and grew up.\nThe end.\n"
+    )
+
+
+def test_hash_marks_in_the_book_are_kept():
+    text = "## 001_1L\n\nUse ## for headings.\n## Setup\nInstall it.\n"
+    assert draft(text) == "Use ## for headings.\n## Setup Install it.\n"
+
+
+def test_accented_words_are_joined_at_hyphens():
+    assert draft("## 001_1L\n\nla liber-\nté et l’éga-\nlité.\n") == "la liberté et l’égalité.\n"
+    assert draft("## 001_1L\n\nproté-\ngé.\n") == "protégé.\n"
 
 
 def test_doubtful_lines_stand_alone_with_their_mark():

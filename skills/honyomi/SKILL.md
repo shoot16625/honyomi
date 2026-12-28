@@ -32,7 +32,7 @@ user in their language.
 |---|---|---|
 | To listen to the book, or no clear choice | `summary.m4a` | 1 to 4, 6, 7 |
 | Every word read aloud (朗読, 全文) | `reading.m4a` | 1 to 3, 5, 6, 7 |
-| A scan or PDF | `scan.pdf` | 2, `ocr` from 3, 8 |
+| A scan or PDF | `scan.pdf` | 8, which uses 2 and 3 |
 
 Make only what was asked for. When you make a summary, mention that a reading and a PDF are also possible.
 
@@ -122,7 +122,9 @@ user's usage:
 - Resolve every `[?]` by looking at the page image, then remove the mark. `speak` refuses to run while any
   are left. Leave out what cannot be read, and report it.
 - Fix words that the OCR got wrong. Otherwise keep the author's wording, even where it is old or unusual.
-- Remove running headers, page numbers, and captions that interrupt a sentence.
+- Remove running headers, captions, and leftover page numbers that interrupt a sentence. `draft` drops
+  numbers at the page edges that count up with the pages.
+- Check words that were split at a line end: `draft` removes the hyphen, even from `well-known`.
 - Put headings on lines of their own.
 - In Japanese, write rare names and words with uncertain readings in hiragana. Follow any furigana.
 
@@ -149,8 +151,11 @@ Tell the user:
 
 ## 8. Make a PDF
 
-Check the spreads as in step 2, and run `ocr` so that the PDF can be searched. You do not need to read
+Run `doctor --language en`, which checks only the tools that a PDF needs. Check the spreads as in step 2, and run `ocr` so that the PDF can be searched. You do not need to read
 `work/text.md`. Then run `pdf VIDEO`. If `scan.pdf` already exists, ask before using `--force`.
+
+Look at a few pages of the PDF, including any with pictures. The images in `work/pages/` show the pages as
+they were filmed.
 
 Tell the user where the PDF is, how many pages it has, and any pages that are missing or hard to read.
 Mention that the text for searching comes straight from the OCR, so some words may not be found.

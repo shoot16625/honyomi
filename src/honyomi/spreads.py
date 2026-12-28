@@ -9,6 +9,7 @@ import numpy as np
 
 from honyomi import constants as c
 from honyomi.errors import HonyomiError
+from honyomi.process import not_installed
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,11 @@ def measure(video: Path) -> tuple[np.ndarray, np.ndarray]:
     motion: list[float] = []
     sharpness: list[float] = []
     previous = None
-    with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
+    try:
+        process = subprocess.Popen(command, stdout=subprocess.PIPE)
+    except FileNotFoundError:
+        raise not_installed("ffmpeg") from None
+    with process as decoder:
         while len(data := decoder.stdout.read(width * height)) == width * height:
             gray = np.frombuffer(data, np.uint8).reshape(height, width)
             small = cv2.resize(gray, c.MOTION_SIZE, interpolation=cv2.INTER_AREA)

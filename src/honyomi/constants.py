@@ -49,7 +49,14 @@ STYLE = "落ち着いて、聞き取りやすく語りかけるように朗読�
 SEED = 42
 
 # kokoro-mlx 0.1.4 cannot speak English with newer torch versions.
-KOKORO_REQUIREMENTS = ("kokoro-mlx==0.1.4", "torch<2.10")
+KOKORO_REQUIREMENT = "kokoro-mlx==0.1.4"
+KOKORO_EXTRAS = (
+    "torch<2.10",
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/"
+    "en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+)
+# It takes at most 510 sounds at a time, and a letter can stand for more than one.
+KOKORO_LONGEST_PIECE = 300
 KOKORO_VOICES = {
     "en": "af_heart",
     "es": "ef_dora",

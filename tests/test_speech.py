@@ -143,3 +143,26 @@ def test_a_script_with_doubtful_lines_is_not_narrated(ws, monkeypatch, capsys):
     ws.reading.text.write_text("本文\n[?] 崩れた行")
     assert main(["speak", str(ws.video), "--reading"]) == 1
     assert "[?]" in capsys.readouterr().err
+
+
+def test_kokoro_gets_pieces_short_enough_to_speak(ws, monkeypatch):
+    """Kokoro reads garbage past 510 sounds, and splits only after a bare period."""
+    tools = FakeTools()
+    monkeypatch.setattr(speech, "run_tool", tools)
+    dialogue = "“It is late,” she said. “We should go home now.”\n" * 20
+    ws.summary.text.write_text("Chapter One\n" + dialogue + "and so on, " * 90)
+    assert main(["speak", str(ws.video), "--language", "en"]) == 0
+    pieces = (ws.work / "summary_pieces.txt").read_text().splitlines()
+    assert pieces[0] == "Chapter One"
+    assert max(len(piece) for piece in pieces) <= 300
+    assert " ".join(pieces).split() == ws.summary.text.read_text().split()
+
+
+def test_text_without_spaces_is_still_split():
+    assert speech.split_text("a" * 700) == ["a" * 300, "a" * 300, "a" * 100]
+
+
+def test_kokoro_comes_with_its_english_model(tmp_path):
+    """Left to itself, it installs the model into whichever environment is active."""
+    command = speech.kokoro_command(tmp_path / "in.txt", "af_heart", tmp_path / "out.wav")
+    assert any("en_core_web_sm-3.8.0" in part for part in command)

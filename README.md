@@ -23,7 +23,7 @@ Honyomi makes what you ask for, in `book_honyomi/` next to the video:
 |---|---|
 | A summary | `summary.m4a`, and its script `summary.txt` |
 | A reading of every word | `reading.m4a`, and its script `reading.txt` |
-| A PDF | `scan.pdf`, with cleaned pages and text you can search |
+| A PDF | `scan.pdf`, with whitened paper, darker print, and text you can search |
 
 ### Listen to a sample
 
@@ -126,7 +126,8 @@ Say what you want in your own words. In Claude Code you can also run
 - Figures and maps are not described unless the agent looks at the page.
 - Summaries and readings can contain mistakes. Check the book before relying on a detail.
 - A reading takes about a minute of audio per page, so film a long book one chapter at a time.
-- Fingers on the page stay visible in the PDF, and its searchable text can contain OCR mistakes.
+- Fingers and some of the desk can stay visible in the PDF, since Honyomi would rather keep too much than
+  cut off a picture. Page colors can shift slightly, and its searchable text can contain OCR mistakes.
 
 ## Privacy and copyright
 
@@ -162,6 +163,7 @@ Honyomi downloads these when they are needed. They are not included in this repo
   [ethical restrictions](https://huggingface.co/Aratako/Irodori-TTS-v5-Small#ethical-restrictions).
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad: Apache 2.0, run with
   [kokoro-mlx](https://github.com/gabrimatic/kokoro-mlx): MIT.
+- [spaCy's English model](https://github.com/explosion/spacy-models): MIT.
 - [Outfit](https://github.com/Outfitio/Outfit-Fonts), the typeface in the logo: OFL 1.1. Only its outlines
   are included.
 - [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) by OpenAI: MIT. Honyomi

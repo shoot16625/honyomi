@@ -13,6 +13,10 @@ def run_tool(command: list[str], log: Path) -> None:
         with log.open("w") as output:
             result = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, check=False)
     except FileNotFoundError:
-        raise HonyomiError(f"{command[0]} is not installed. Run: honyomi doctor") from None
+        raise not_installed(command[0]) from None
     if result.returncode != 0:
         raise HonyomiError(f"{Path(command[0]).name} failed. See {log}")
+
+
+def not_installed(tool: str) -> HonyomiError:
+    return HonyomiError(f"{tool} is not installed. Run: honyomi doctor")

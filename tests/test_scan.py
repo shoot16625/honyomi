@@ -7,7 +7,7 @@ import pytest
 from conftest import CREAM, INK, WOOD
 
 from honyomi.cli import main
-from honyomi.scan import clean, paper_mask
+from honyomi.paper import clean, find_page, measure_colors
 from honyomi.workspace import Workspace
 
 if platform.system() == "Darwin":
@@ -53,6 +53,10 @@ def ws(tmp_path):
         jpeg = cv2.imencode(".jpg", page_image())[1].tobytes()
         (workspace.pages / f"{name}.jpg").write_bytes(jpeg)
         (workspace.ocr / f"{name}.json").write_text(json.dumps({"contents": [lines]}))
+    workspace.frames.mkdir()
+    for number in range(3):
+        jpeg = cv2.imencode(".jpg", page_image())[1].tobytes()
+        (workspace.frames / f"{number}.jpg").write_bytes(jpeg)
     workspace.transcript.write_text("text")
     return workspace
 
@@ -118,43 +122,95 @@ def test_pdf_needs_page_images(tmp_path, capsys):
     assert "honyomi frames" in capsys.readouterr().err
 
 
+PALE_WOOD = (150, 205, 225)
+COLORS = measure_colors([page_image()] * 3)
+
+
+def cleaned(image: np.ndarray) -> np.ndarray:
+    return clean(image, COLORS, np.ones(image.shape[:2], bool))
+
+
+def photo(height: int, width: int) -> np.ndarray:
+    rng = np.random.default_rng(1)
+    small = rng.integers(20, 170, (6, 6, 3), np.uint8)
+    return cv2.resize(small, (width, height), interpolation=cv2.INTER_CUBIC)
+
+
 def test_shaded_paper_turns_white_and_ink_stays_dark():
-    paper = page_image()[100:900, 100:800]
-    cleaned = clean(paper)
-    assert cleaned[50:750, 20:480].min() > 235
-    assert cleaned[300:600, 505:525].max() < 90
+    result = cleaned(page_image()[100:900, 100:800])
+    assert result[50:750, 20:480].min() > 225
+    assert result[300:600, 505:525].max() < 90
 
 
 def test_thin_gray_strokes_become_readable():
     paper = np.full((800, 700, 3), CREAM, np.uint8)
     paper[100:700, 300:303] = (130, 138, 140)
-    assert clean(paper)[200:600, 301].mean() < 110
+    assert cleaned(paper)[200:600, 301].mean() < 110
 
 
-def test_a_pale_desk_is_not_taken_for_paper():
-    image = np.full((1000, 900, 3), (150, 205, 225), np.uint8)
+def test_pale_figures_keep_their_colors():
+    paper = np.full((800, 700, 3), CREAM, np.uint8)
+    tints = [(200, 235, 180), (180, 200, 235), (180, 180, 180)]
+    for number, tint in enumerate(tints):
+        paper[300:600, 100 + 150 * number : 250 + 150 * number] = tint
+    result = cleaned(paper).astype(int)
+    white, green, orange, gray = (result[450, x] for x in (50, 175, 325, 475))
+    assert white.min() > 245
+    assert green[1] - green[2] > 40
+    assert orange[2] - orange[0] > 30
+    assert gray.max() < 225
+
+
+@pytest.mark.parametrize("color", [(120, 50, 20), (25, 25, 25), (190, 215, 120)])
+def test_covers_and_colored_pages_are_left_alone(color):
+    cover = np.full((800, 700, 3), color, np.uint8)
+    cv2.putText(cover, "TITLE", (100, 300), 0, 4, (255, 255, 255), 12)
+    assert np.abs(cleaned(cover).astype(int) - cover).max() < 10
+
+
+def desk_with_paper(desk: tuple[int, int, int]) -> np.ndarray:
+    image = np.full((1000, 900, 3), desk, np.uint8)
     corners = np.array([[100, 100], [800, 160], [800, 900], [100, 900]])
     cv2.fillPoly(image, [corners], CREAM)
     image[250:800, 600:630] = INK
-    mask = paper_mask(image)
+    return image
+
+
+@pytest.mark.parametrize("desk", [WOOD, PALE_WOOD, (30, 30, 30)])
+def test_the_desk_is_not_taken_for_paper(desk):
+    image = desk_with_paper(desk)
+    mask = find_page(image, measure_colors([image] * 3))
     assert mask[200:850, 130:770].all()
     assert not mask[:, :80].any()
     assert not mask[:110, 700:].any()
 
 
-def test_a_picture_at_the_edge_of_the_paper_is_kept():
+def test_other_things_on_the_desk_are_left_out():
+    image = desk_with_paper(PALE_WOOD)
+    mask_without = find_page(image, measure_colors([image] * 3))
+    image[0:60, 0:300] = (200, 200, 200)
+    assert (find_page(image, measure_colors([image] * 3)) == mask_without).mean() > 0.98
+
+
+@pytest.mark.parametrize("area", [np.s_[100:500, 100:800], np.s_[100:900, 100:450]])
+def test_photos_that_reach_the_edge_of_the_paper_are_kept(area):
     image = page_image()
-    image[300:700, 100:400] = (160, 60, 30)
-    assert paper_mask(image)[320:680, 130:380].all()
+    image[area] = photo(*image[area].shape[:2])
+    assert find_page(image, COLORS)[110:890, 110:790].all()
 
 
-def test_a_page_that_is_all_picture_is_kept_whole():
-    rng = np.random.default_rng(0)
-    image = cv2.resize(rng.integers(0, 255, (9, 9, 3), np.uint8), (900, 1000))
-    assert paper_mask(image).all()
+def test_a_page_beside_a_dark_gutter_is_kept():
+    image = np.full((1500, 2700, 3), WOOD, np.uint8)
+    image[20:1480, 30:2670] = CREAM
+    image[20:1480, 1320:1380] = (90, 95, 100)
+    assert find_page(image, COLORS)[40:1460, 50:2650].all()
 
 
-def test_dark_pictures_stay_dark():
-    paper = page_image()[100:900, 100:800]
-    paper[100:700, 50:450] = (60, 60, 60)
-    assert clean(paper)[200:600, 150:350].mean() < 130
+def test_a_photo_that_fills_the_frame_is_kept_whole():
+    assert find_page(photo(1000, 900), COLORS).all()
+
+
+def test_nothing_is_cropped_when_the_desk_is_unknown():
+    """One or two frames cannot tell a desk from a photo."""
+    image = page_image()
+    assert find_page(image, measure_colors([image])).all()
