@@ -166,3 +166,9 @@ def test_kokoro_comes_with_its_english_model(tmp_path):
     """Left to itself, it installs the model into whichever environment is active."""
     command = speech.kokoro_command(tmp_path / "in.txt", "af_heart", tmp_path / "out.wav")
     assert any("en_core_web_sm-3.8.0" in part for part in command)
+
+
+def test_transcription_does_not_carry_over_earlier_text(tmp_path):
+    """Carrying it over made Whisper repeat one phrase for the rest of a long reading."""
+    command = speech.transcription_command(tmp_path / "a.wav", tmp_path, "ja")
+    assert option(command, "--condition-on-previous-text") == "False"

@@ -95,4 +95,5 @@ def kokoro_command(text_file: Path, voice: str, output: Path) -> list[str]:
 def transcription_command(audio: Path, folder: Path, language: str) -> list[str]:
     command = ["uvx", "--python", "3.12", "--from", c.WHISPER_REQUIREMENT, "mlx_whisper"]
     command += ["--model", c.WHISPER_MODEL, "--language", language, "--output-format", "txt"]
+    command += ["--condition-on-previous-text", "False"]
     return [*command, "--output-dir", str(folder), str(audio)]
